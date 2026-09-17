@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiusicMaster · Jam</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===== Tela inicial ===== -->
+<section id="landing" class="landing">
+  <div class="landing-card">
+    <div class="brand">
+      <span class="brand-icon">🎧</span>
+      <h1>MiusicMaster</h1>
+      <p>Jam musical em tempo real. Crie uma sala, convide a galera e montem a fila juntos.</p>
+    </div>
+
+    <label class="field">
+      <span>Seu nome</span>
+      <input id="name" maxlength="24" placeholder="Como quer ser chamado?" autocomplete="nickname">
+    </label>
+
+    <div class="landing-actions">
+      <button id="btn-create" class="btn primary big">Criar sala</button>
+      <div class="or"><span>ou entrar com código</span></div>
+      <div class="join-row">
+        <input id="code" maxlength="6" placeholder="CÓDIGO" autocapitalize="characters" spellcheck="false">
+        <button id="btn-join" class="btn big">Entrar</button>
+      </div>
+    </div>
+
+    <p id="landing-error" class="error" hidden></p>
+    <p class="hint">Aceita links do <b>YouTube</b>, <b>YouTube Music</b> e <b>Spotify</b>.</p>
+  </div>
+</section>
+
+<!-- ===== Sala ===== -->
+<section id="room" class="room" hidden>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand-icon small">🎧</span>
+      <div>
+        <div class="room-label">Sala</div>
+        <div class="room-code" id="room-code">------</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-copy-link" class="btn">🔗 Copiar link</button>
+      <button id="btn-copy-code" class="btn">#️⃣ Copiar código</button>
+      <button id="btn-leave" class="btn danger-outline">Sair</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Coluna principal -->
+    <main class="main">
+      <div class="card now-playing">
+        <div class="np-head">
+          <div class="np-meta">
+            <div class="np-label">Tocando agora</div>
+            <div class="np-title" id="np-title">Nada tocando</div>
+            <div class="np-sub" id="np-sub">Adicione um link para começar</div>
+          </div>
+          <span class="badge" id="np-provider" hidden></span>
+        </div>
+
+        <div class="player-wrap">
+          <div id="yt-wrap" class="player yt" hidden><div id="yt-player"></div></div>
+          <div id="sp-wrap" class="player sp" hidden><div id="sp-player"></div></div>
+          <div id="player-empty" class="player empty">
+            <span>🎶</span>
+            <p>A fila está vazia.</p>
+          </div>
+          <div id="audio-gate" class="audio-gate" hidden>
+            <button class="btn primary big" id="btn-audio-gate">▶ Entrar na jam</button>
+            <p>O navegador exige um clique para liberar o áudio.</p>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="btn-playpause" class="btn icon" title="Tocar / pausar">▶</button>
+          <span class="time" id="time-cur">0:00</span>
+          <input id="seek" type="range" min="0" max="1000" value="0" step="1">
+          <span class="time" id="time-dur">0:00</span>
+          <button id="btn-skip" class="btn icon" title="Pular">⏭</button>
+        </div>
+        <p class="perm-hint" id="controls-hint" hidden>Você não tem permissão para controlar a reprodução.</p>
+      </div>
+
+      <div class="card">
+        <form id="add-form" class="add-form">
+          <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off">
+          <button class="btn primary" id="btn-add">Adicionar</button>
+        </form>
+        <p class="perm-hint" id="add-hint" hidden>Você não tem permissão para adicionar músicas.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Fila</h2>
+          <span class="count" id="queue-count">0</span>
+        </div>
+        <ul id="queue" class="list queue"></ul>
+        <p class="empty-msg" id="queue-empty">Ninguém adicionou nada ainda. Cole um link acima!</p>
+      </div>
+
+      <div class="card" id="history-card" hidden>
+        <div class="card-head"><h2>Já tocaram</h2></div>
+        <ul id="history" class="list history"></ul>
+      </div>
+    </main>
+
+    <!-- Barra lateral -->
+    <aside class="side">
+      <div class="card">
+        <div class="card-head">
+          <h2>Participantes</h2>
+          <span class="count" id="people-count">0</span>
+        </div>
+        <ul id="people" class="list people"></ul>
+      </div>
+
+      <div class="card" id="host-panel" hidden>
+        <div class="card-head"><h2>👑 Painel do host</h2></div>
+        <p class="muted">Permissões padrão para quem entrar:</p>
+        <div id="default-perms" class="perm-grid"></div>
+        <p class="muted small">Para ajustar uma pessoa específica, use os interruptores na lista de participantes.</p>
+      </div>
+
+      <div class="card legend">
+        <div class="card-head"><h2>Legenda</h2></div>
+        <ul class="legend-list">
+          <li><b>➕ Adicionar</b> · pode colocar músicas na fila</li>
+          <li><b>🗑 Remover</b> · pode tirar músicas dos outros e reordenar</li>
+          <li><b>⏯ Controlar</b> · tocar, pausar e avançar no tempo</li>
+          <li><b>⏭ Pular</b> · pular e escolher a próxima</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div id="toasts" class="toasts"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

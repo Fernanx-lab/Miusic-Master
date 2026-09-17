@@ -1,0 +1,384 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.SignalR;
+using MiusicMaster.Models;
+
+namespace MiusicMaster.Services;
+
+/// <summary>Estado em memória de todas as salas. Toda regra de permissão vive aqui.</summary>
+public class RoomManager
+{
+    private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private readonly ConcurrentDictionary<string, Room> _rooms = new();
+    private readonly ConcurrentDictionary<string, (string Code, string ParticipantId)> _connections = new();
+
+    public Room? Get(string code) =>
+        _rooms.TryGetValue(Normalize(code), out var room) ? room : null;
+
+    public static string Normalize(string code) => (code ?? "").Trim().ToUpperInvariant();
+
+    public (Room Room, Participant Me) CreateRoom(string connectionId, string name)
+    {
+        name = CleanName(name);
+        LeaveCurrent(connectionId);
+
+        Room room;
+        do
+        {
+            room = new Room { Code = GenerateCode() };
+        } while (!_rooms.TryAdd(room.Code, room));
+
+        var host = new Participant
+        {
+            ConnectionId = connectionId,
+            Name = name,
+            IsHost = true,
+            Permissions = Permissions.All()
+        };
+
+        lock (room.Sync)
+        {
+            room.HostId = host.Id;
+            room.Participants.Add(host);
+        }
+        _connections[connectionId] = (room.Code, host.Id);
+        return (room, host);
+    }
+
+    public (Room Room, Participant Me) JoinRoom(string connectionId, string code, string name)
+    {
+        name = CleanName(name);
+        var room = Get(code) ?? throw new HubException("Sala não encontrada. Confira o código.");
+        LeaveCurrent(connectionId);
+
+        var me = new Participant
+        {
+            ConnectionId = connectionId,
+            Name = name,
+            Permissions = room.DefaultPermissions.Clone()
+        };
+
+        lock (room.Sync)
+        {
+            room.Participants.Add(me);
+        }
+        _connections[connectionId] = (room.Code, me.Id);
+        return (room, me);
+    }
+
+    /// <summary>Remove a conexão da sala. Retorna a sala (se ainda existir) e se houve troca de host.</summary>
+    public (Room? Room, Participant? Left, bool HostChanged) LeaveCurrent(string connectionId)
+    {
+        if (!_connections.TryRemove(connectionId, out var entry)) return (null, null, false);
+        if (!_rooms.TryGetValue(entry.Code, out var room)) return (null, null, false);
+
+        Participant? left;
+        var hostChanged = false;
+        lock (room.Sync)
+        {
+            left = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
+            if (left is null) return (room, null, false);
+            room.Participants.Remove(left);
+
+            if (room.Participants.Count == 0)
+            {
+                _rooms.TryRemove(room.Code, out _);
+                return (null, left, false);
+            }
+
+            if (left.IsHost)
+            {
+                var next = room.Participants.OrderBy(p => p.JoinedAt).First();
+                PromoteHost(room, next);
+                hostChanged = true;
+            }
+        }
+        return (room, left, hostChanged);
+    }
+
+    // ---------- Fila ----------
+
+    public Room AddTrack(string connectionId, ParsedLink link, TrackMetadata meta)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+
+        var track = new Track
+        {
+            Provider = link.Provider,
+            ExternalId = link.ExternalId,
+            Url = link.NormalizedUrl,
+            Title = meta.Title,
+            Author = meta.Author,
+            Thumbnail = meta.Thumbnail,
+            AddedById = me.Id,
+            AddedByName = me.Name
+        };
+
+        lock (room.Sync)
+        {
+            if (room.Current is null)
+            {
+                room.Current = track;
+                room.SetPosition(0, true);
+            }
+            else
+            {
+                room.Queue.Add(track);
+            }
+        }
+        return room;
+    }
+
+    public Room RemoveTrack(string connectionId, string trackId)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            var track = room.Queue.FirstOrDefault(t => t.Id == trackId)
+                        ?? throw new HubException("Música não está mais na fila.");
+            if (track.AddedById != me.Id)
+                Demand(me, nameof(Permissions.RemoveTracks), "remover músicas de outras pessoas");
+            room.Queue.Remove(track);
+        }
+        return room;
+    }
+
+    public Room MoveTrack(string connectionId, string trackId, int newIndex)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.RemoveTracks), "reordenar a fila");
+        lock (room.Sync)
+        {
+            var idx = room.Queue.FindIndex(t => t.Id == trackId);
+            if (idx < 0) throw new HubException("Música não está mais na fila.");
+            var track = room.Queue[idx];
+            room.Queue.RemoveAt(idx);
+            newIndex = Math.Clamp(newIndex, 0, room.Queue.Count);
+            room.Queue.Insert(newIndex, track);
+        }
+        return room;
+    }
+
+    // ---------- Reprodução ----------
+
+    public Room Play(string connectionId)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.ControlPlayback), "controlar a reprodução");
+        lock (room.Sync)
+        {
+            if (room.Current is null) throw new HubException("Nada para tocar.");
+            room.SetPosition(room.CurrentPosition(), true);
+        }
+        return room;
+    }
+
+    public Room Pause(string connectionId)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.ControlPlayback), "controlar a reprodução");
+        lock (room.Sync)
+        {
+            room.SetPosition(room.CurrentPosition(), false);
+        }
+        return room;
+    }
+
+    public Room Seek(string connectionId, double seconds)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.ControlPlayback), "controlar a reprodução");
+        lock (room.Sync)
+        {
+            room.SetPosition(seconds, room.IsPlaying);
+        }
+        return room;
+    }
+
+    public Room Skip(string connectionId)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.Skip), "pular músicas");
+        lock (room.Sync) { Advance(room); }
+        return room;
+    }
+
+    public Room PlayTrack(string connectionId, string trackId)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.Skip), "pular para uma música");
+        lock (room.Sync)
+        {
+            var idx = room.Queue.FindIndex(t => t.Id == trackId);
+            if (idx < 0) throw new HubException("Música não está mais na fila.");
+            if (room.Current is not null) room.History.Add(room.Current);
+            room.Current = room.Queue[idx];
+            room.Queue.RemoveAt(idx);
+            room.SetPosition(0, true);
+        }
+        return room;
+    }
+
+    /// <summary>Só o host informa o fim da faixa: o player dele é a fonte da verdade.</summary>
+    public Room? TrackEnded(string connectionId, string trackId)
+    {
+        var (room, me) = Require(connectionId);
+        if (!me.IsHost) return null;
+        lock (room.Sync)
+        {
+            if (room.Current?.Id != trackId) return null;
+            Advance(room);
+        }
+        return room;
+    }
+
+    public (Room Room, bool IsHost) SyncPosition(string connectionId, double seconds, bool playing)
+    {
+        var (room, me) = Require(connectionId);
+        if (!me.IsHost) return (room, false);
+        lock (room.Sync)
+        {
+            room.SetPosition(seconds, playing);
+        }
+        return (room, true);
+    }
+
+    // ---------- Host / permissões ----------
+
+    public Room SetPermission(string connectionId, string participantId, string permission, bool value)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            var target = room.Participants.FirstOrDefault(p => p.Id == participantId)
+                         ?? throw new HubException("Participante não encontrado.");
+            if (target.IsHost) throw new HubException("O host sempre tem todas as permissões.");
+            if (!target.Permissions.TrySet(permission, value))
+                throw new HubException("Permissão desconhecida.");
+        }
+        return room;
+    }
+
+    public Room SetDefaultPermission(string connectionId, string permission, bool value)
+    {
+        var (room, _) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.DefaultPermissions.TrySet(permission, value))
+                throw new HubException("Permissão desconhecida.");
+        }
+        return room;
+    }
+
+    public (Room Room, Participant Kicked) Kick(string connectionId, string participantId)
+    {
+        var (room, me) = RequireHost(connectionId);
+        Participant target;
+        lock (room.Sync)
+        {
+            target = room.Participants.FirstOrDefault(p => p.Id == participantId)
+                     ?? throw new HubException("Participante não encontrado.");
+            if (target.Id == me.Id) throw new HubException("Você não pode remover a si mesmo.");
+            room.Participants.Remove(target);
+        }
+        _connections.TryRemove(target.ConnectionId, out _);
+        return (room, target);
+    }
+
+    public Room TransferHost(string connectionId, string participantId)
+    {
+        var (room, _) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            var target = room.Participants.FirstOrDefault(p => p.Id == participantId)
+                         ?? throw new HubException("Participante não encontrado.");
+            PromoteHost(room, target);
+        }
+        return room;
+    }
+
+    public Room Rename(string connectionId, string name)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync) { me.Name = CleanName(name); }
+        return room;
+    }
+
+    // ---------- Internos ----------
+
+    private static void PromoteHost(Room room, Participant next)
+    {
+        foreach (var p in room.Participants)
+        {
+            if (p.IsHost)
+            {
+                p.IsHost = false;
+                p.Permissions = room.DefaultPermissions.Clone();
+            }
+        }
+        next.IsHost = true;
+        next.Permissions = Permissions.All();
+        room.HostId = next.Id;
+    }
+
+    private static void Advance(Room room)
+    {
+        if (room.Current is not null) room.History.Add(room.Current);
+        if (room.Queue.Count > 0)
+        {
+            room.Current = room.Queue[0];
+            room.Queue.RemoveAt(0);
+            room.SetPosition(0, true);
+        }
+        else
+        {
+            room.Current = null;
+            room.SetPosition(0, false);
+        }
+    }
+
+    private (Room Room, Participant Me) Require(string connectionId)
+    {
+        if (!_connections.TryGetValue(connectionId, out var entry))
+            throw new HubException("Você não está em uma sala.");
+        if (!_rooms.TryGetValue(entry.Code, out var room))
+            throw new HubException("A sala foi encerrada.");
+        Participant? me;
+        lock (room.Sync)
+        {
+            me = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
+        }
+        if (me is null) throw new HubException("Você não está mais nesta sala.");
+        return (room, me);
+    }
+
+    private (Room Room, Participant Me) RequireHost(string connectionId)
+    {
+        var pair = Require(connectionId);
+        if (!pair.Me.IsHost) throw new HubException("Somente o host pode fazer isso.");
+        return pair;
+    }
+
+    private static void Demand(Participant p, string permission, string action)
+    {
+        if (p.IsHost) return;
+        if (!p.Permissions.Has(permission))
+            throw new HubException($"Você não tem permissão para {action}. Peça ao host.");
+    }
+
+    private static string CleanName(string? name)
+    {
+        name = (name ?? "").Trim();
+        if (name.Length == 0) name = "Anônimo";
+        return name.Length > 24 ? name[..24] : name;
+    }
+
+    private static string GenerateCode()
+    {
+        Span<char> chars = stackalloc char[6];
+        for (var i = 0; i < chars.Length; i++)
+            chars[i] = CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)];
+        return new string(chars);
+    }
+}

@@ -1,0 +1,62 @@
+# MiusicMaster 🎧
+
+Jam musical em tempo real: crie uma sala, convide por link ou código e montem a fila juntos com links do **YouTube**, **YouTube Music** e **Spotify**.
+
+Feito em **C# / ASP.NET Core 10** com **SignalR** (tempo real) e front-end em HTML/CSS/JS puro.
+
+## Rodando
+
+```bash
+dotnet run
+```
+
+Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`).
+
+## Como funciona
+
+1. **Criar sala** → você vira o **host** e recebe um código de 6 letras.
+2. **Convidar** → botão "Copiar link" (`/?room=CÓDIGO`) ou "Copiar código".
+3. **Adicionar música** → cole um link no campo. Aceita:
+   - `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`
+   - `music.youtube.com/watch?v=…`
+   - `open.spotify.com/track|album|playlist|episode/…` e `spotify:track:…`
+4. A primeira música começa a tocar; as demais entram na fila. Quando termina, avança sozinha.
+
+### Permissões
+
+| Permissão | O que libera |
+|---|---|
+| ➕ Adicionar | colocar músicas na fila |
+| 🗑 Remover | tirar músicas dos outros e reordenar |
+| ⏯ Controlar | tocar, pausar e avançar no tempo |
+| ⏭ Pular | pular e escolher a próxima |
+
+- O **host** tem todas as permissões, sempre.
+- No **Painel do host** você define as permissões padrão de quem entra.
+- Na lista de participantes o host liga/desliga cada permissão por pessoa, pode **expulsar** e **transferir o host**.
+- Qualquer um pode remover a própria música da fila.
+- Se o host sai, o participante mais antigo vira host automaticamente.
+
+### Sincronização
+
+O player do host é a fonte da verdade: ele avisa o fim da faixa e envia a posição a cada 4 s. Os demais corrigem o próprio player se a diferença passar de ~2,5 s.
+
+## Estrutura
+
+```
+Program.cs                 – configuração, SignalR, arquivos estáticos
+Hubs/JamHub.cs             – métodos chamados pelo cliente e eventos enviados
+Services/RoomManager.cs    – salas em memória + todas as regras de permissão
+Services/MusicLinkParser.cs– reconhece links YouTube / YT Music / Spotify
+Services/MetadataService.cs– título/thumbnail via oEmbed (sem chave de API)
+Models/Models.cs           – Room, Participant, Track, Permissions, DTOs
+wwwroot/                   – index.html, style.css, app.js (players e UI)
+```
+
+## Limitações conhecidas
+
+- **Spotify** toca via embed oficial: sem login no Spotify no navegador, toca só a prévia de 30 s; logado (Premium), toca inteira. Não há API de volume no embed.
+- **YouTube Music** não tem player incorporável; o link é tocado pelo player do YouTube (mesmo vídeo/áudio).
+- Vídeos com incorporação bloqueada pelo dono são pulados automaticamente.
+- Navegadores exigem um clique para liberar áudio; o botão "Entrar na jam" cuida disso.
+- Salas vivem em memória: reiniciar o servidor apaga tudo. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).
