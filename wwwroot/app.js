@@ -73,6 +73,46 @@ async function invoke(method, ...args) {
   }
 }
 
+// ---------------------------------------------------------------- endereço pelo nome
+// O YouTube recusa músicas de gravadora (erro 150) quando a jam é aberta por um IP
+// (ex.: http://192.168.1.204:8080). Aberta pelo nome do PC, toca. Se o servidor tem um
+// endereço preferido e este navegador consegue alcançá-lo, vai para lá.
+const openedByIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) || location.hostname.includes(':');
+let preferredUrl = '';
+async function goToPreferredAddress() {
+  if (!openedByIp) return;
+  try {
+    const cfg = await (await fetch('api/config', { cache: 'no-store' })).json();
+    preferredUrl = (cfg.urlPreferida || '').replace(/\/+$/, '');
+    if (!preferredUrl || new URL(preferredUrl).host === location.host) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    await fetch(preferredUrl + '/api/config', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(timer);
+    location.replace(preferredUrl + location.pathname + location.search);
+  } catch {
+    // não deu para confirmar que este PC alcança o nome: fica no IP e oferece o link
+    showIpBanner();
+  }
+}
+
+function showIpBanner() {
+  if (!preferredUrl || sessionStorage.getItem('jam.ipBannerClosed')) return;
+  const link = $('#ip-banner-link');
+  link.textContent = `Abrir por ${preferredUrl.replace(/^https?:\/\//, '')}`;
+  link.onclick = (e) => {
+    e.preventDefault();
+    const room = roomCode ? `?room=${roomCode}` : location.search;
+    location.href = preferredUrl + location.pathname + room;
+  };
+  $('#ip-banner-close').onclick = () => {
+    sessionStorage.setItem('jam.ipBannerClosed', '1');
+    $('#ip-banner').hidden = true;
+  };
+  $('#ip-banner').hidden = false;
+}
+goToPreferredAddress();
+
 // ---------------------------------------------------------------- atualização
 // Quando o servidor é atualizado, a conexão cai e volta. Se o app.js mudou,
 // recarrega a página para ninguém ficar com a versão antiga aberta.
@@ -571,8 +611,11 @@ const player = {
             if (playing) this.yt.playVideo();
           },
           onStateChange: (e) => this.onYtState(e.data),
-          onError: () => {
-            toast('O YouTube não permitiu tocar este vídeo aqui (bloqueio de incorporação).', true);
+          onError: (e) => {
+            const blocked = e.data === 101 || e.data === 150;
+            toast(blocked && openedByIp
+              ? `O YouTube bloqueia esta música quando a jam é aberta pelo IP. Abra por ${preferredUrl || 'o nome do PC servidor'}.`
+              : 'O YouTube não permitiu tocar este vídeo aqui (bloqueio de incorporação).', true);
             if (amHost()) invoke('TrackEnded', this.loadedTrackId).catch(() => {});
           },
         },

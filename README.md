@@ -69,5 +69,6 @@ wwwroot/                   – index.html, style.css, app.js (players e UI)
 - **Spotify** toca via embed oficial: sem login no Spotify no navegador, toca só a prévia de 30 s; logado (Premium), toca inteira. Não há API de volume no embed.
 - **YouTube Music** não tem player incorporável; o link é tocado pelo player do YouTube (mesmo vídeo/áudio).
 - Vídeos com incorporação bloqueada pelo dono são pulados automaticamente.
+- **Abra a jam pelo nome do PC, não pelo IP.** O YouTube recusa músicas de gravadora (erro 150, comum no YouTube Music) quando a página é aberta por um IP como `http://192.168.1.204:8080`; pelo nome (`http://nome-do-pc:8080`) elas tocam. Defina o endereço em `UrlPreferida` (no `docker-compose.yml`, variável `URL_PREFERIDA`): quem abrir pelo IP é levado para ele, ou vê um aviso com o link quando o navegador não consegue confirmar o endereço.
 - Navegadores exigem um clique para liberar áudio; o botão "Entrar na jam" cuida disso.
 - Salas vivem em memória: reiniciar o servidor apaga tudo. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).

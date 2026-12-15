@@ -7,9 +7,15 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
+
+<div id="ip-banner" class="ip-banner" hidden>
+  Músicas do YouTube Music e de gravadoras não tocam quando a jam é aberta pelo IP.
+  <a id="ip-banner-link" href="#">Abrir pelo nome do PC</a>
+  <button id="ip-banner-close" class="ip-banner-close" title="Fechar aviso">✕</button>
+</div>
 
 <!-- ===== Tela inicial ===== -->
 <section id="landing" class="landing">
@@ -156,6 +162,6 @@
 <div id="toasts" class="toasts"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

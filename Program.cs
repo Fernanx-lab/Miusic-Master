@@ -102,6 +102,11 @@ app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
 
+// Endereço preferido da jam (ex.: http://nome-do-pc:8080). O YouTube bloqueia músicas
+// de gravadora (erro 150) quando a página é aberta por um IP numérico; com o nome, toca.
+app.MapGet("/api/config", (IConfiguration config) =>
+    Results.Ok(new { urlPreferida = config["UrlPreferida"] ?? "" }));
+
 // Usado pela tela inicial para validar o código antes de entrar.
 app.MapGet("/api/rooms/{code}", (string code, RoomManager rooms) =>
 {
