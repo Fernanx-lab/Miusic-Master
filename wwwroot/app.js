@@ -277,7 +277,7 @@ function trackItem(t, idx, actionsHtml) {
   const li = document.createElement('li');
   li.className = 'track';
   const thumb = t.thumbnail
-    ? `<img class="thumb" src="${t.thumbnail}" alt="" loading="lazy">`
+    ? `<img class="thumb" src="${escapeHtml(t.thumbnail)}" alt="" loading="lazy">`
     : `<div class="thumb">${t.provider === 'spotify' ? '🟢' : '▶️'}</div>`;
   li.innerHTML = `
     <div class="idx">${idx}</div>

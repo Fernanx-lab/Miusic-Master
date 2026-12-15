@@ -9,6 +9,14 @@ namespace MiusicMaster.Services;
 public class RoomManager
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    // Limites para ninguém lotar o servidor ou a fila dos outros.
+    public const int MaxRooms = 100;
+    public const int MaxParticipantsPerRoom = 50;
+    public const int MaxQueue = 200;
+    public const int MaxQueuedPerPerson = 15;
+    private const int MaxHistory = 50;
+    private const double MaxPositionSeconds = 24 * 3600;
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, (string Code, string ParticipantId)> _connections = new();
 
@@ -21,6 +29,9 @@ public class RoomManager
     {
         name = CleanName(name);
         LeaveCurrent(connectionId);
+
+        if (_rooms.Count >= MaxRooms)
+            throw new HubException("O servidor já tem salas demais abertas. Entre em uma sala existente.");
 
         Room room;
         do
@@ -60,6 +71,8 @@ public class RoomManager
 
         lock (room.Sync)
         {
+            if (room.Participants.Count >= MaxParticipantsPerRoom)
+                throw new HubException("A sala está cheia.");
             room.Participants.Add(me);
         }
         _connections[connectionId] = (room.Code, me.Id);
@@ -117,6 +130,11 @@ public class RoomManager
 
         lock (room.Sync)
         {
+            if (room.Queue.Count >= MaxQueue)
+                throw new HubException("A fila está cheia. Espere algumas músicas tocarem.");
+            if (!me.IsHost && room.Queue.Count(t => t.AddedById == me.Id) >= MaxQueuedPerPerson)
+                throw new HubException($"Você já tem {MaxQueuedPerPerson} músicas na fila. Espere algumas tocarem.");
+
             if (room.Current is null)
             {
                 room.Current = track;
@@ -189,6 +207,7 @@ public class RoomManager
     {
         var (room, me) = Require(connectionId);
         Demand(me, nameof(Permissions.ControlPlayback), "controlar a reprodução");
+        if (!ValidPosition(seconds)) throw new HubException("Posição inválida.");
         lock (room.Sync)
         {
             room.SetPosition(seconds, room.IsPlaying);
@@ -212,7 +231,7 @@ public class RoomManager
         {
             var idx = room.Queue.FindIndex(t => t.Id == trackId);
             if (idx < 0) throw new HubException("Música não está mais na fila.");
-            if (room.Current is not null) room.History.Add(room.Current);
+            AddToHistory(room, room.Current);
             room.Current = room.Queue[idx];
             room.Queue.RemoveAt(idx);
             room.SetPosition(0, true);
@@ -236,7 +255,7 @@ public class RoomManager
     public (Room Room, bool IsHost) SyncPosition(string connectionId, double seconds, bool playing)
     {
         var (room, me) = Require(connectionId);
-        if (!me.IsHost) return (room, false);
+        if (!me.IsHost || !ValidPosition(seconds)) return (room, false);
         lock (room.Sync)
         {
             room.SetPosition(seconds, playing);
@@ -322,9 +341,19 @@ public class RoomManager
         room.HostId = next.Id;
     }
 
+    private static bool ValidPosition(double seconds) =>
+        double.IsFinite(seconds) && seconds >= 0 && seconds <= MaxPositionSeconds;
+
+    private static void AddToHistory(Room room, Track? track)
+    {
+        if (track is null) return;
+        room.History.Add(track);
+        if (room.History.Count > MaxHistory) room.History.RemoveRange(0, room.History.Count - MaxHistory);
+    }
+
     private static void Advance(Room room)
     {
-        if (room.Current is not null) room.History.Add(room.Current);
+        AddToHistory(room, room.Current);
         if (room.Queue.Count > 0)
         {
             room.Current = room.Queue[0];
@@ -369,7 +398,12 @@ public class RoomManager
 
     private static string CleanName(string? name)
     {
-        name = (name ?? "").Trim();
+        // sem caracteres de controle nem invisíveis (quebras de linha, zero-width etc.)
+        name = new string((name ?? "")
+            .Where(c => char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)
+            .Select(c => char.IsControl(c) ? ' ' : c)
+            .ToArray());
+        name = string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         if (name.Length == 0) name = "Anônimo";
         return name.Length > 24 ? name[..24] : name;
     }

@@ -37,6 +37,13 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 - Qualquer um pode remover a própria música da fila.
 - Se o host sai, o participante mais antigo vira host automaticamente.
 
+### Proteções contra abuso
+
+- **Por conexão** (vale em qualquer lugar): até ~4 ações por segundo, até 5 músicas seguidas (depois 1 a cada 5 s) e até 5 entradas em sala seguidas. Quem passa do limite recebe um aviso "Calma!"; quem insiste 60 vezes seguidas é desconectado.
+- **Por sala**: até 50 participantes, 200 músicas na fila e 15 músicas na fila por pessoa (o host não tem esse limite). No servidor todo, até 100 salas.
+- **Por IP** (seção `Seguranca` do `appsettings.json`): conexões abertas, requisições por minuto e consultas de código de sala por minuto (contra quem fica chutando códigos). No Docker Desktop todo mundo chega com o mesmo IP, por isso o `docker-compose.yml` usa valores mais folgados.
+- Entradas validadas: links de até 500 caracteres, posição do player válida, nomes sem caracteres invisíveis, mensagens de até 8 KB e respostas do YouTube/Spotify com tamanho limitado.
+
 ### Sincronização
 
 O player do host é a fonte da verdade: ele avisa o fim da faixa e envia a posição a cada 4 s. Os demais corrigem o próprio player se a diferença passar de ~2,5 s.
