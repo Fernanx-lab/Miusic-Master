@@ -73,6 +73,28 @@ async function invoke(method, ...args) {
   }
 }
 
+// ---------------------------------------------------------------- atualização
+// Quando o servidor é atualizado, a conexão cai e volta. Se o app.js mudou,
+// recarrega a página para ninguém ficar com a versão antiga aberta.
+const APP_JS = document.querySelector('script[src^="app.js"]')?.getAttribute('src') || 'app.js';
+let appVersion = null;
+async function fetchAppVersion() {
+  try {
+    const r = await fetch(APP_JS, { method: 'HEAD', cache: 'no-store' });
+    return r.ok ? (r.headers.get('ETag') || r.headers.get('Last-Modified')) : null;
+  } catch { return null; }
+}
+fetchAppVersion().then((v) => { appVersion = v; });
+
+async function reloadIfUpdated() {
+  if (!appVersion) return false;
+  const v = await fetchAppVersion();
+  if (!v || v === appVersion) return false;
+  toast('A jam foi atualizada. Recarregando…');
+  setTimeout(() => location.reload(), 800);
+  return true;
+}
+
 // ---------------------------------------------------------------- conexão
 async function connect() {
   if (conn) return;
@@ -89,6 +111,7 @@ async function connect() {
 
   conn.onreconnecting(() => toast('Conexão instável, reconectando…'));
   conn.onreconnected(async () => {
+    if (await reloadIfUpdated()) return;
     // O servidor nos removeu da sala quando a conexão caiu: entramos de novo.
     if (!roomCode) return;
     try {
@@ -100,7 +123,8 @@ async function connect() {
       leaveToLanding('A sala foi encerrada enquanto você estava desconectado.');
     }
   });
-  conn.onclose(() => {
+  conn.onclose(async () => {
+    if (await reloadIfUpdated()) return;
     if (roomCode) leaveToLanding('Conexão perdida com o servidor.');
   });
 

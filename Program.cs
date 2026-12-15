@@ -90,8 +90,15 @@ app.Use(async (ctx, next) =>
 
 app.UseRateLimiter();
 
+// Navegador sempre confere com o servidor se há versão nova (responde 304 rápido se não mudou).
+// Sem isso, depois de uma atualização, cada um continua com o app.js antigo do cache.
+var staticFiles = new StaticFileOptions
+{
+    OnPrepareResponse = ctx => ctx.Context.Response.Headers.CacheControl = "no-cache"
+};
+
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
 
@@ -105,7 +112,7 @@ app.MapGet("/api/rooms/{code}", (string code, RoomManager rooms) =>
         : Results.Ok(new { exists = true, code = room.Code, participants = room.Participants.Count });
 }).RequireRateLimiting("rooms");
 
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", staticFiles);
 
 app.Run();
 
