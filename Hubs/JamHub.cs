@@ -62,6 +62,12 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         await Clients.Group(code).SendAsync("ChatMessage", code, message);
     }
 
+    public async Task DeleteMessage(long id)
+    {
+        var (code, message) = rooms.DeleteMessage(Context.ConnectionId, id);
+        await Clients.Group(code).SendAsync("ChatMessage", code, message);
+    }
+
     // ---------- Fila ----------
 
     public async Task AddTrack(string url)
@@ -127,6 +133,10 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task Seek(double seconds) => await Broadcast(rooms.Seek(Context.ConnectionId, seconds));
 
     public async Task Skip() => await Broadcast(rooms.Skip(Context.ConnectionId));
+
+    public async Task VoteSkip(string trackId) => await Broadcast(rooms.VoteSkip(Context.ConnectionId, trackId));
+
+    public async Task SetVoting(bool enabled) => await Broadcast(rooms.SetVoting(Context.ConnectionId, enabled));
 
     public async Task PlayTrack(string trackId) => await Broadcast(rooms.PlayTrack(Context.ConnectionId, trackId));
 

@@ -357,6 +357,20 @@ function initRoom() {
     invoke(state.isPlaying ? 'Pause' : 'Play').catch(() => {});
   });
   $('#btn-skip').addEventListener('click', () => invoke('Skip').catch(() => {}));
+  $('#vote-skip').onclick = async e => {
+    const button = e.currentTarget;
+    if (!state?.current) return;
+    button.disabled = true;
+    try { await invoke('VoteSkip', state.current.id); }
+    catch { button.disabled = false; }
+  };
+  $('#voting-enabled').onchange = async e => {
+    const box = e.currentTarget;
+    box.disabled = true;
+    try { await invoke('SetVoting', box.checked); }
+    catch { box.checked = state?.votingEnabled ?? false; }
+    finally { box.disabled = false; }
+  };
 
   const seek = $('#seek');
   let seeking = false;
@@ -504,6 +518,12 @@ function render() {
   $('#seek').disabled = !ctrl || !cur;
   $('#btn-skip').disabled = !can('skip') || !cur;
   $('#controls-hint').hidden = ctrl;
+  $('#voting-enabled').checked = s.votingEnabled;
+  $('#vote-row').hidden = !s.votingEnabled || !cur;
+  const voted = s.skipVotes?.includes(myId);
+  $('#vote-skip').disabled = !!voted;
+  $('#vote-skip').textContent = voted ? 'Você já votou' : 'Votar para pular';
+  $('#vote-count').textContent = `${s.skipVotes.length} de ${s.votesNeeded} ${s.votesNeeded === 1 ? 'voto' : 'votos'}`;
 
   // adicionar
   const add = can('addTracks');

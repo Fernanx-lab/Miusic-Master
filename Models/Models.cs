@@ -83,7 +83,10 @@ public class Track
 
 public class Room
 {
-    public Queue<ChatMessage> Messages { get; } = new();
+    public List<ChatMessage> Messages { get; } = [];
+    public bool VotingEnabled { get; set; } = true;
+    public HashSet<string> SkipVotes { get; } = [];
+    public int VotesNeeded => Participants.Count / 2 + 1;
     public long LastMessageId { get; set; }
     public required string Code { get; init; }
     public string HostId { get; set; } = "";
@@ -120,7 +123,7 @@ public class Room
         Current,
         IsPlaying,
         CurrentPosition(),
-        DefaultPermissions.Clone());
+        DefaultPermissions.Clone(), VotingEnabled, SkipVotes.ToArray(), VotesNeeded);
 }
 
 public record ParticipantPhoto(Guid Id, byte[] Bytes);
@@ -135,10 +138,10 @@ public record RoomState(
     Track? Current,
     bool IsPlaying,
     double Position,
-    Permissions DefaultPermissions);
+    Permissions DefaultPermissions, bool VotingEnabled, string[] SkipVotes, int VotesNeeded);
 
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
-    bool IsNotice = false);
+    bool IsNotice = false, bool Deleted = false);
 public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages);
 
 /// <summary>Resultado da importação de playlist: quantas entraram, quantas a playlist tinha e por que parou.</summary>
