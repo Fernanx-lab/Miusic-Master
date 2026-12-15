@@ -133,6 +133,8 @@ public class RoomManager(StickerStore stickers)
     private static bool ValidGif(string gif) =>
         gif is "/gifs/bis.gif" or "/gifs/amei.gif" or "/gifs/hit.gif" or "/gifs/dj.gif"
             or "/gifs/kkk.gif" or "/gifs/danca.gif"
+        || (gif.Length <= 500 && System.Text.RegularExpressions.Regex.IsMatch(gif,
+            @"\Ahttps://media[0-9]?\.tenor\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_%-]+\.gif\z"))
         || (gif.Length <= 1024 && System.Text.RegularExpressions.Regex.IsMatch(gif,
             @"\Ahttps://media[0-4]?\.giphy\.com/media/(?:[a-zA-Z0-9_=-]+(?:\.[a-zA-Z0-9_=-]+)*/)*[a-zA-Z0-9_-]+\.gif(?:\?[a-zA-Z0-9_=&%.-]+)?\z"));
 
@@ -406,6 +408,18 @@ public class RoomManager(StickerStore stickers)
     {
         room.Messages.Enqueue(message);
         if (room.Messages.Count > 50) room.Messages.Dequeue();
+    }
+
+    public Room SetPhoto(string connectionId, string participantId, ParticipantPhoto? photo)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (me.Id != participantId || !room.Participants.Contains(me))
+                throw new HubException("Você saiu da sala.");
+            me.Photo = photo;
+        }
+        return room;
     }
 
     public (Room Room, ChatMessage? Notice) Rename(string connectionId, string name)

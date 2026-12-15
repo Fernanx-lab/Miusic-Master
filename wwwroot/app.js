@@ -29,6 +29,7 @@ let myName = '';
 let roomCode = '';
 let audioUnlocked = false;
 const chat = initChat();
+const photos = initPhotos();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
@@ -181,6 +182,7 @@ function initConnection() {
       myId = res.participantId;
       chat.join(res.messages);
       onState(res.state);
+      photos.restore();
       toast('Reconectado.');
     } catch (err) {
       leaveToLanding(userMessage(err, 'Não foi possível voltar à sala. Tente entrar novamente.'));
@@ -260,6 +262,7 @@ async function enter(mode) {
 }
 
 function leaveToLanding(msg) {
+  photos.clear();
   $('#rename-dialog').close();
   chat.clear();
   roomCode = '';
@@ -525,7 +528,8 @@ function trackItem(t, idx, actionsHtml) {
     ${thumb}
     <div class="info">
       <div class="title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
-      <div class="sub">${providerLabel(t.provider)}${t.author ? ' · ' + escapeHtml(t.author) : ''} · por ${escapeHtml(t.addedByName)}</div>
+      <div class="sub">${providerLabel(t.provider)}${t.author ? ' · ' + escapeHtml(t.author) : ''}</div>
+      <div class="added-by">Adicionada por <bdi>${escapeHtml(t.addedByName)}</bdi></div>
     </div>
     <div class="actions">${actionsHtml}</div>`;
   return li;
@@ -586,6 +590,7 @@ function permToggle(key, checked, disabled, onChange) {
 }
 
 function renderPeople() {
+  photos.sync(state.participants);
   const ul = $('#people');
   ul.innerHTML = '';
   const people = [...state.participants].sort((a, b) => (b.isHost - a.isHost) || (new Date(a.joinedAt) - new Date(b.joinedAt)));
@@ -597,8 +602,7 @@ function renderPeople() {
     li.className = 'person';
     const row = document.createElement('div');
     row.className = 'person-row';
-    row.innerHTML = `
-      <div class="name">${p.isHost ? '👑' : '🎵'} <span>${escapeHtml(p.name)}</span> ${p.id === myId ? '<em class="me">(você)</em>' : ''}</div>`;
+    row.append(photos.person(p));
     li.appendChild(row);
 
     if (host && !p.isHost) {

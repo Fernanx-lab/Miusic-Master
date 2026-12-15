@@ -16,7 +16,9 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 
 Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. Clique em **GIF**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 50 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
 
-As seis reações locais funcionam sem cadastro. Para buscar outros GIFs, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. Use uma chave de cliente, nunca um segredo. Com a chave configurada, digite um termo para pesquisar no GIPHY ou limpe o campo para voltar às reações locais.
+As seis reações locais funcionam sem cadastro. Para usar o Tenor, digite um termo em **GIF** e clique em **Buscar no Tenor**. No site, copie o endereço da imagem que termina em `.gif` e cole no chat ou no seletor. O link da página do GIF não serve. A busca abre em outra aba e dispensa chave de API.
+
+Para habilitar também o botão **Buscar no GIPHY**, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. Use uma chave de cliente, nunca um segredo.
 
 ### Figurinhas compartilhadas
 
@@ -39,6 +41,8 @@ Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado aut
 4. A primeira música começa a tocar; as demais entram na fila. Quando termina, avança sozinha.
 
 Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair da sala. O chat mostra a mudança para todos e mantém os nomes das mensagens anteriores.
+
+Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte central e clique em **Salvar**. Clique no nome ou na miniatura de alguém com foto para ampliá-la. A foto é estática, tem até 320 × 320 pixels e 48 KB e fica apenas na memória durante a participação na sala. Ao sair, a foto é descartada. O navegador tenta restaurá-la em reconexões automáticas.
 
 ### Permissões
 

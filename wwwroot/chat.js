@@ -3,6 +3,8 @@ function initChat() {
   const form = $('#chat-form'), input = $('#chat-text');
   const toggle = $('#gif-toggle'), picker = $('#gif-picker'), preview = $('#gif-preview');
   const search = $('#gif-search'), grid = $('#gif-grid'), status = $('#gif-status');
+  const tenor = $('#tenor-search');
+  const tenorGif = /^https:\/\/media[0-9]?\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_%-]+\.gif$/;
   const reactions = [
     ['bis', 'Bis, de novo'], ['amei', 'Amei, amor'], ['hit', 'Hit, sucesso'],
     ['dj', 'DJ, aumenta'], ['kkk', 'KKK, risada'], ['danca', 'Dança, festa']
@@ -93,6 +95,11 @@ function initChat() {
   function selectMedia(url, title) {
     selected = url;
     const image = preview.querySelector('img');
+    image.onerror = () => {
+      if (selected !== url) return;
+      resetDraft();
+      toast('Não foi possível carregar a imagem. Escolha outro arquivo ou link.', true);
+    };
     image.src = url;
     image.title = title;
     $('#gif-change span').textContent = url.startsWith('/api/stickers/') ? 'Trocar figurinha' : 'Trocar GIF';
@@ -110,6 +117,7 @@ function initChat() {
     const image = new Image();
     image.alt = title;
     image.loading = 'lazy';
+    image.referrerPolicy = 'no-referrer';
     image.src = url;
     button.append(image);
     if (stickerMode) {
@@ -121,14 +129,16 @@ function initChat() {
     grid.append(button);
   }
 
-  function refresh() {
+  function refresh(useGiphy = false) {
     clearTimeout(timer);
     request?.abort();
     grid.replaceChildren();
     grid.scrollTop = 0;
     status.textContent = '';
     const term = search.value.trim();
-    $('#gif-credit').hidden = stickerMode || !key;
+    tenor.hidden = stickerMode;
+    $('#gif-credit').hidden = !useGiphy;
+    $('#giphy-search').hidden = stickerMode || !key || !term || useGiphy;
     if (stickerMode) {
       for (const sticker of stickers) {
         if (sticker.name.includes(term.toLowerCase())) option(sticker.url, ':' + sticker.name + ':');
@@ -136,12 +146,22 @@ function initChat() {
       if (!grid.children.length) status.textContent = term ? 'Nenhuma figurinha encontrada.' : 'Crie a primeira figurinha para todas as salas.';
       return;
     }
-    if (!term || !key) {
+    const slug = term.slice(0, 70).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+    tenor.href = slug ? 'https://tenor.com/search/' + encodeURIComponent(slug) + '-gifs' : 'https://tenor.com/';
+    if (/^https?:\/\//i.test(term)) {
+      tenor.hidden = true;
+      $('#giphy-search').hidden = true;
+      $('#gif-credit').hidden = true;
+      if (tenorGif.test(term)) option(term, 'GIF do Tenor');
+      else status.textContent = 'No Tenor, use “Copiar endereço da imagem” e cole o link que termina em .gif.';
+      return;
+    }
+    if (!useGiphy) {
       const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       for (const [name, title] of reactions) {
         if (normalize(title).includes(normalize(term))) option('/gifs/' + name + '.gif', title);
       }
-      if (!grid.children.length) status.textContent = 'Nenhuma reação encontrada.';
+      if (!grid.children.length) status.textContent = 'Abra o Tenor e cole aqui o endereço da imagem (.gif).';
       return;
     }
     status.textContent = 'Buscando…';
@@ -174,7 +194,7 @@ function initChat() {
     $('#tab-stickers').setAttribute('aria-pressed', String(stickerMode));
     $('#sticker-add').hidden = !stickerMode;
     $('#gif-change').setAttribute('aria-expanded', String(open));
-    search.placeholder = stickerMode ? 'Buscar figurinha' : key ? 'Buscar no GIPHY' : 'Filtrar as 6 reações';
+    search.placeholder = stickerMode ? 'Buscar figurinha' : 'Buscar ou colar GIF do Tenor';
     search.setAttribute('aria-label', search.placeholder);
     search.value = token.slice(1);
     clearTimeout(timer);
@@ -189,10 +209,16 @@ function initChat() {
     key = config.giphyKey;
     if (!key) return;
     if (stickerMode) return;
-    search.placeholder = 'Buscar no GIPHY';
     if (!picker.hidden) refresh();
   }).catch(() => {});
-  search.oninput = refresh;
+  search.oninput = () => refresh();
+  $('#giphy-search').onclick = () => refresh(true);
+  input.addEventListener('paste', e => {
+    const url = e.clipboardData?.getData('text/plain').trim();
+    if (!url || url.length > 500 || !tenorGif.test(url)) return;
+    e.preventDefault();
+    selectMedia(url, 'GIF do Tenor');
+  });
   toggle.onclick = () => showPicker(picker.hidden || stickerMode);
   stickerToggle.onclick = () => showPicker(picker.hidden || !stickerMode, true);
   $('#tab-gifs').onclick = () => showPicker(true);

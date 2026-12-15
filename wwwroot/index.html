@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -157,13 +157,15 @@
             <button class="btn tiny" id="tab-stickers">Figurinhas</button>
             <button class="btn tiny primary" id="sticker-add" hidden>+ Criar</button>
           </div>
-          <input id="gif-search" placeholder="Filtrar as 6 reações" aria-label="Buscar GIFs" maxlength="70" autocomplete="off">
+          <input id="gif-search" placeholder="Buscar ou colar GIF do Tenor" aria-label="Buscar GIFs" maxlength="500" autocomplete="off">
+          <a id="tenor-search" target="_blank" rel="noopener noreferrer" href="https://tenor.com/">Buscar no Tenor ↗</a>
+          <button id="giphy-search" class="btn tiny" hidden>Buscar no GIPHY</button>
           <div id="gif-grid"></div>
           <div id="gif-status" role="status"></div>
           <a id="gif-credit" href="https://giphy.com/" target="_blank" rel="noopener noreferrer" hidden>Powered by GIPHY</a>
         </div>
         <div id="gif-preview" hidden>
-          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker"><img alt=""><span>Trocar GIF</span></button>
+          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker"><img alt="" referrerpolicy="no-referrer"><span>Trocar GIF</span></button>
           <button type="button" id="gif-remove" class="btn danger-outline">Remover</button>
         </div>
         <form id="chat-form">
@@ -180,6 +182,7 @@
       <div class="card">
         <div class="card-head">
           <h2>Participantes</h2>
+          <button class="btn tiny" id="my-photo">Minha foto</button>
           <span class="count" id="people-count">0</span>
         </div>
         <ul id="people" class="list people"></ul>
@@ -206,6 +209,25 @@
   </div>
 </section>
 
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+  <form id="photo-form">
+    <div class="card-head">
+      <h2 id="photo-title"></h2>
+      <button type="button" id="photo-close" class="btn icon sm" aria-label="Fechar">✕</button>
+    </div>
+    <div id="photo-preview"></div>
+    <div id="photo-editor">
+      <p class="muted small">Visível para quem está nesta sala. A foto é removida quando você sai.</p>
+      <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <button type="button" class="btn" id="photo-choose">Escolher foto</button>
+      <p id="photo-error" role="alert" class="error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger-outline" id="photo-remove">Remover</button>
+        <button class="btn primary" id="photo-save">Salvar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
 <dialog id="rename-dialog" aria-labelledby="rename-heading">
   <form id="rename-form">
     <h2 id="rename-heading">Mudar apelido</h2>
@@ -247,6 +269,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js"></script>
 <script src="chat.js"></script>
-<script src="app.js?v=9"></script>
+<script src="photos.js"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

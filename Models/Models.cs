@@ -56,6 +56,7 @@ public class Permissions
 
 public class Participant
 {
+    public ParticipantPhoto? Photo { get; set; }
     public DateTimeOffset LastMessageAt { get; set; }
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public required string ConnectionId { get; set; }
@@ -113,7 +114,7 @@ public class Room
     public RoomState Snapshot() => new(
         Code,
         HostId,
-        Participants.Select(p => new ParticipantDto(p.Id, p.Name, p.IsHost, p.Permissions.Clone(), p.JoinedAt)).ToList(),
+        Participants.Select(p => new ParticipantDto(p.Id, p.Name, p.IsHost, p.Permissions.Clone(), p.JoinedAt, p.Photo?.Id)).ToList(),
         Queue.ToList(),
         History.TakeLast(10).ToList(),
         Current,
@@ -122,7 +123,8 @@ public class Room
         DefaultPermissions.Clone());
 }
 
-public record ParticipantDto(string Id, string Name, bool IsHost, Permissions Permissions, DateTimeOffset JoinedAt);
+public record ParticipantPhoto(Guid Id, byte[] Bytes);
+public record ParticipantDto(string Id, string Name, bool IsHost, Permissions Permissions, DateTimeOffset JoinedAt, Guid? PhotoId);
 
 public record RoomState(
     string Code,
