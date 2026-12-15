@@ -4,7 +4,7 @@ using MiusicMaster.Services;
 
 namespace MiusicMaster.Hubs;
 
-public class JamHub(RoomManager rooms, MetadataService metadata, ILogger<JamHub> logger) : Hub
+public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger) : Hub
 {
     // ---------- Entrar / sair ----------
 
@@ -62,6 +62,40 @@ public class JamHub(RoomManager rooms, MetadataService metadata, ILogger<JamHub>
         var meta = await metadata.FetchAsync(link, Context.ConnectionAborted);
         var room = rooms.AddTrack(Context.ConnectionId, link, meta);
         await Broadcast(room);
+    }
+
+    /// <summary>Busca músicas no YouTube pelo nome.</summary>
+    public async Task<IReadOnlyList<YouTubeSearchResult>> SearchYouTube(string query)
+    {
+        rooms.EnsureCanAdd(Context.ConnectionId);
+        return await youtube.SearchAsync(query ?? "", Context.ConnectionAborted);
+    }
+
+    /// <summary>Coloca na fila as músicas de uma playlist do YouTube / YouTube Music.</summary>
+    public async Task<ImportResult> ImportPlaylist(string url)
+    {
+        if (url is null || url.Length > 500 || !MusicLinkParser.TryParsePlaylist(url, out var playlistId, out var isMusic))
+            throw new HubException("Link de playlist não reconhecido.");
+        if (playlistId.StartsWith("RD"))
+            throw new HubException("Mixes automáticos do YouTube não podem ser importados. Use uma playlist criada por alguém.");
+        if (playlistId is "LL" or "WL" or "LM")
+            throw new HubException("Essa playlist é privada da sua conta. Crie uma playlist pública ou não listada.");
+
+        rooms.EnsureCanAdd(Context.ConnectionId);
+        var items = await youtube.GetPlaylistAsync(playlistId, RoomManager.MaxQueue, Context.ConnectionAborted);
+        if (items.Count == 0) throw new HubException("A playlist está vazia ou só tem vídeos privados.");
+
+        var provider = isMusic ? Provider.YouTubeMusic : Provider.YouTube;
+        var tracks = items.Select(i => (
+            new ParsedLink(provider, i.VideoId, isMusic
+                ? $"https://music.youtube.com/watch?v={i.VideoId}"
+                : $"https://www.youtube.com/watch?v={i.VideoId}"),
+            new TrackMetadata(i.Title, i.Channel, i.Thumbnail)));
+
+        var (room, added, stopped) = rooms.AddTracks(Context.ConnectionId, tracks);
+        if (added > 0) await Broadcast(room);
+        logger.LogInformation("Playlist {Playlist} importada na sala {Code}: {Added} de {Total}", playlistId, room.Code, added, items.Count);
+        return new ImportResult(added, items.Count, stopped);
     }
 
     public async Task RemoveTrack(string trackId)

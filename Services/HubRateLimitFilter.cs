@@ -21,6 +21,8 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         ["CreateRoom"] = "entrar",
         ["JoinRoom"] = "entrar",
         ["AddTrack"] = "adicionar",
+        ["SearchYouTube"] = "buscar",
+        ["ImportPlaylist"] = "importar",
         ["SyncPosition"] = "sync",
         ["TrackEnded"] = "sync",
     };
@@ -39,6 +41,10 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
             ["entrar"] = Bucket(5, 1, TimeSpan.FromSeconds(10)),
             // adicionar música (cada uma consulta o YouTube/Spotify): até 5 seguidas, 1 a cada 5 s
             ["adicionar"] = Bucket(5, 1, TimeSpan.FromSeconds(5)),
+            // busca no YouTube (gasta cota do servidor): até 4 seguidas, 1 a cada 5 s
+            ["buscar"] = Bucket(4, 1, TimeSpan.FromSeconds(5)),
+            // importar playlist: até 2 seguidas, 1 a cada 30 s
+            ["importar"] = Bucket(2, 1, TimeSpan.FromSeconds(30)),
             // sincronização do host (a cada 4 s) e fim de faixa
             ["sync"] = Bucket(5, 1, TimeSpan.FromSeconds(1)),
         };
@@ -115,9 +121,13 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
                         hub.ConnectionId, limits.Ip);
                     hub.Abort();
                 }
-                throw new HubException(name == "adicionar"
-                    ? "Calma! Você está adicionando músicas rápido demais. Espere alguns segundos."
-                    : "Calma! Muitas ações seguidas. Espere um pouco.");
+                throw new HubException(name switch
+                {
+                    "adicionar" => "Calma! Você está adicionando músicas rápido demais. Espere alguns segundos.",
+                    "buscar" => "Calma! Muitas buscas seguidas. Espere alguns segundos.",
+                    "importar" => "Calma! Espere um pouco antes de importar outra playlist.",
+                    _ => "Calma! Muitas ações seguidas. Espere um pouco."
+                });
             }
             Interlocked.Exchange(ref limits.Rejections, 0);
         }

@@ -128,3 +128,6 @@ public record RoomState(
     Permissions DefaultPermissions);
 
 public record JoinResult(string ParticipantId, RoomState State);
+
+/// <summary>Resultado da importação de playlist: quantas entraram, quantas a playlist tinha e por que parou.</summary>
+public record ImportResult(int Added, int Total, string? StoppedBecause);

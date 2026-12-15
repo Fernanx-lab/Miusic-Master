@@ -37,6 +37,20 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 - Qualquer um pode remover a própria música da fila.
 - Se o host sai, o participante mais antigo vira host automaticamente.
 
+### Busca por nome e importação de playlist (YouTube)
+
+Com a chave da YouTube Data API configurada, o campo de adicionar aceita também o **nome da música**: aparece uma lista de resultados (só vídeos da categoria Música que permitem incorporação) com a duração, e cada um tem um botão ➕.
+
+Colar um **link de playlist** do YouTube ou do YouTube Music (`...playlist?list=...`) importa a playlist inteira, respeitando os limites da fila. Se o link tiver música e playlist (`watch?v=...&list=...`), a jam pergunta se é para importar tudo ou só a música. Mixes automáticos (`list=RD...`) e playlists privadas não podem ser importados.
+
+**Configurar a chave:** crie um projeto no Google Cloud, ative a *YouTube Data API v3*, gere uma chave de API e coloque no arquivo `.env` (na pasta do projeto, fora do Git):
+
+```
+YOUTUBE_API_KEY=sua-chave
+```
+
+A cota grátis é de 10.000 unidades por dia: cada busca nova gasta ~101 (dá umas 90 buscas por dia; buscas repetidas vêm do cache por 12 h) e cada 50 músicas de playlist gastam 1. O limite diário de buscas fica em `YouTube:BuscasPorDia` (padrão 90). Sem a chave, a jam funciona como antes, só com links.
+
 ### Volume individual
 
 Abaixo do player, cada pessoa tem o próprio controle de volume e um botão de mudo. Eles mudam só o player daquela pessoa: não mexem no volume do PC nem no dos outros. O valor fica salvo no navegador. Funciona nas faixas do YouTube e do YouTube Music; nas do Spotify o controle fica desativado (veja as limitações).

@@ -79,10 +79,18 @@ async function invoke(method, ...args) {
 // endereço preferido e este navegador consegue alcançá-lo, vai para lá.
 const openedByIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(location.hostname) || location.hostname.includes(':');
 let preferredUrl = '';
+let configPromise = null;
+function loadConfig() {
+  configPromise ??= fetch('api/config', { cache: 'no-store' })
+    .then((r) => r.json())
+    .catch(() => ({}));
+  return configPromise;
+}
+
 async function goToPreferredAddress() {
   if (!openedByIp) return;
   try {
-    const cfg = await (await fetch('api/config', { cache: 'no-store' })).json();
+    const cfg = await loadConfig();
     preferredUrl = (cfg.urlPreferida || '').replace(/\/+$/, '');
     if (!preferredUrl || new URL(preferredUrl).host === location.host) return;
     const ctrl = new AbortController();
@@ -246,16 +254,30 @@ function initRoom() {
 
   $('#add-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const url = $('#add-url').value.trim();
-    if (!url) return;
+    const text = $('#add-url').value.trim();
+    if (!text) return;
     $('#btn-add').disabled = true;
     try {
-      await invoke('AddTrack', url);
+      if (!looksLikeLink(text)) {
+        await searchYouTube(text);
+        return;
+      }
+      const playlist = playlistInfo(text);
+      if (playlist && (!playlist.hasVideo || confirm('Esse link é de uma playlist. Importar a playlist inteira?\n\nOK = playlist inteira · Cancelar = só esta música'))) {
+        const r = await invoke('ImportPlaylist', text);
+        toast(r.stoppedBecause
+          ? `${r.added} de ${r.total} músicas entraram na fila (${r.stoppedBecause}).`
+          : `${r.added} músicas da playlist entraram na fila.`);
+      } else {
+        await invoke('AddTrack', text);
+      }
       $('#add-url').value = '';
+      closeSearch();
     } catch { /* toast já exibido */ } finally {
-      $('#btn-add').disabled = false;
+      $('#btn-add').disabled = !can('addTracks');
     }
   });
+  $('#btn-search-close').addEventListener('click', closeSearch);
 
   $('#btn-playpause').addEventListener('click', () => {
     if (!state?.current) return;
@@ -282,6 +304,86 @@ function initRoom() {
     $('#audio-gate').hidden = true;
     if (state) player.apply(state);
   });
+}
+
+// ---------------------------------------------------------------- busca e playlist do YouTube
+let searchEnabled = false;
+loadConfig().then((cfg) => {
+  searchEnabled = cfg.buscaYouTube === true;
+  if (searchEnabled) $('#add-url').placeholder = 'Digite o nome da música ou cole um link (YouTube, YouTube Music, Spotify)';
+});
+
+function looksLikeLink(text) {
+  return /^(https?:\/\/|spotify:)/i.test(text) || /^(www\.|m\.|music\.)?(youtube\.com|youtu\.be|open\.spotify\.com)\//i.test(text);
+}
+
+function playlistInfo(text) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(text) ? text : 'https://' + text);
+    if (!/(^|\.)youtube\.com$|^youtu\.be$/i.test(u.hostname)) return null;
+    const list = u.searchParams.get('list');
+    if (!list) return null;
+    const hasVideo = u.searchParams.has('v') || u.hostname === 'youtu.be';
+    return { list, hasVideo };
+  } catch { return null; }
+}
+
+function fmtDuration(s) {
+  if (s == null) return '';
+  const h = Math.floor(s / 3600);
+  return h > 0 ? `${h}:${fmtTime(s % 3600).padStart(5, '0')}` : fmtTime(s);
+}
+
+function closeSearch() {
+  $('#search-box').hidden = true;
+  $('#search-results').innerHTML = '';
+}
+
+async function searchYouTube(query) {
+  if (!searchEnabled) {
+    toast('Cole um link do YouTube, YouTube Music ou Spotify.', true);
+    return;
+  }
+  $('#search-box').hidden = false;
+  $('#search-label').textContent = `Buscando "${query}"…`;
+  $('#search-results').innerHTML = '';
+  let results;
+  try {
+    results = await invoke('SearchYouTube', query);
+  } catch {
+    closeSearch();
+    return;
+  }
+  $('#search-label').textContent = results.length
+    ? `Resultados para "${query}"`
+    : `Nada encontrado para "${query}".`;
+  const ul = $('#search-results');
+  for (const r of results) {
+    const li = document.createElement('li');
+    li.className = 'track search-results-item';
+    const thumb = r.thumbnail
+      ? `<img class="thumb" src="${escapeHtml(r.thumbnail)}" alt="" loading="lazy">`
+      : `<div class="thumb">▶️</div>`;
+    li.innerHTML = `
+      ${thumb}
+      <div class="info">
+        <div class="title" title="${escapeHtml(r.title)}">${escapeHtml(r.title)}</div>
+        <div class="sub">${escapeHtml(r.channel)}${r.durationSeconds != null ? ' · ' + fmtDuration(r.durationSeconds) : ''}</div>
+      </div>
+      <div class="actions"><button class="btn tiny" title="Adicionar à fila">➕</button></div>`;
+    const btn = li.querySelector('button');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await invoke('AddTrack', `https://www.youtube.com/watch?v=${r.videoId}`);
+        btn.textContent = '✓';
+        btn.title = 'Adicionada';
+      } catch {
+        btn.disabled = false;
+      }
+    });
+    ul.appendChild(li);
+  }
 }
 
 // ---------------------------------------------------------------- render

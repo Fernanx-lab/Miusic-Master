@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -108,9 +108,16 @@
 
       <div class="card">
         <form id="add-form" class="add-form">
-          <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off">
+          <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off" maxlength="500">
           <button class="btn primary" id="btn-add">Adicionar</button>
         </form>
+        <div id="search-box" class="search-box" hidden>
+          <div class="search-head">
+            <span id="search-label" class="muted small"></span>
+            <button type="button" class="btn tiny" id="btn-search-close" title="Fechar resultados">✕</button>
+          </div>
+          <ul id="search-results" class="list"></ul>
+        </div>
         <p class="perm-hint" id="add-hint" hidden>Você não tem permissão para adicionar músicas.</p>
       </div>
 
@@ -162,6 +169,6 @@
 <div id="toasts" class="toasts"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
