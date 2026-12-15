@@ -81,7 +81,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         if (playlistId is "LL" or "WL" or "LM")
             throw new HubException("Essa playlist é privada da sua conta. Crie uma playlist pública ou não listada.");
 
-        rooms.EnsureCanAdd(Context.ConnectionId);
+        rooms.EnsureCanImport(Context.ConnectionId);
         var items = await youtube.GetPlaylistAsync(playlistId, RoomManager.MaxQueue, Context.ConnectionAborted);
         if (items.Count == 0) throw new HubException("A playlist está vazia ou só tem vídeos privados.");
 

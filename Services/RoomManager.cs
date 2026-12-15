@@ -145,6 +145,14 @@ public class RoomManager
         Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
     }
 
+    /// <summary>Confere se a pessoa pode importar playlist (o host pode bloquear).</summary>
+    public void EnsureCanImport(string connectionId)
+    {
+        var (_, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+        Demand(me, nameof(Permissions.ImportPlaylists), "importar playlists");
+    }
+
     /// <summary>
     /// Adiciona várias músicas de uma vez (importação de playlist), até onde os limites deixam.
     /// Retorna quantas entraram e, se parou antes, o motivo.
@@ -154,6 +162,7 @@ public class RoomManager
     {
         var (room, me) = Require(connectionId);
         Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+        Demand(me, nameof(Permissions.ImportPlaylists), "importar playlists");
 
         var added = 0;
         string? stopped = null;

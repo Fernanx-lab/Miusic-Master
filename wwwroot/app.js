@@ -11,12 +11,14 @@ const PERM_LABELS = {
   removeTracks: '🗑 Remover',
   controlPlayback: '⏯ Controlar',
   skip: '⏭ Pular',
+  importPlaylists: '📃 Playlist',
 };
 const PERM_SERVER = {
   addTracks: 'AddTracks',
   removeTracks: 'RemoveTracks',
   controlPlayback: 'ControlPlayback',
   skip: 'Skip',
+  importPlaylists: 'ImportPlaylists',
 };
 
 // ---------------------------------------------------------------- estado
@@ -263,7 +265,14 @@ function initRoom() {
         return;
       }
       const playlist = playlistInfo(text);
-      if (playlist && (!playlist.hasVideo || confirm('Esse link é de uma playlist. Importar a playlist inteira?\n\nOK = playlist inteira · Cancelar = só esta música'))) {
+      if (playlist && !can('importPlaylists')) {
+        if (!playlist.hasVideo) {
+          toast('O host bloqueou a importação de playlists. Adicione as músicas uma por uma.', true);
+          return;
+        }
+        await invoke('AddTrack', text);
+        toast('O host bloqueou playlists: entrou só esta música.');
+      } else if (playlist && (!playlist.hasVideo || confirm('Esse link é de uma playlist. Importar a playlist inteira?\n\nOK = playlist inteira · Cancelar = só esta música'))) {
         const r = await invoke('ImportPlaylist', text);
         toast(r.stoppedBecause
           ? `${r.added} de ${r.total} músicas entraram na fila (${r.stoppedBecause}).`

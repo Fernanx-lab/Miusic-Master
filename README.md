@@ -30,6 +30,7 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 | 🗑 Remover | tirar músicas dos outros e reordenar |
 | ⏯ Controlar | tocar, pausar e avançar no tempo |
 | ⏭ Pular | pular e escolher a próxima |
+| 📃 Playlist | importar uma playlist inteira de uma vez (começa liberada; o host pode bloquear) |
 
 - O **host** tem todas as permissões, sempre.
 - No **Painel do host** você define as permissões padrão de quem entra.

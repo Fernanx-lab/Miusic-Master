@@ -14,15 +14,18 @@ public class Permissions
     public bool RemoveTracks { get; set; }
     public bool ControlPlayback { get; set; }
     public bool Skip { get; set; }
+    /// <summary>Importar playlist inteira. Começa liberado; o host pode bloquear.</summary>
+    public bool ImportPlaylists { get; set; } = true;
 
-    public static readonly string[] Names = [nameof(AddTracks), nameof(RemoveTracks), nameof(ControlPlayback), nameof(Skip)];
+    public static readonly string[] Names = [nameof(AddTracks), nameof(RemoveTracks), nameof(ControlPlayback), nameof(Skip), nameof(ImportPlaylists)];
 
     public static Permissions All() => new()
     {
         AddTracks = true,
         RemoveTracks = true,
         ControlPlayback = true,
-        Skip = true
+        Skip = true,
+        ImportPlaylists = true
     };
 
     public Permissions Clone() => (Permissions)MemberwiseClone();
@@ -33,6 +36,7 @@ public class Permissions
         nameof(RemoveTracks) => RemoveTracks,
         nameof(ControlPlayback) => ControlPlayback,
         nameof(Skip) => Skip,
+        nameof(ImportPlaylists) => ImportPlaylists,
         _ => false
     };
 
@@ -44,6 +48,7 @@ public class Permissions
             case nameof(RemoveTracks): RemoveTracks = value; return true;
             case nameof(ControlPlayback): ControlPlayback = value; return true;
             case nameof(Skip): Skip = value; return true;
+            case nameof(ImportPlaylists): ImportPlaylists = value; return true;
             default: return false;
         }
     }
