@@ -26,6 +26,7 @@ let myId = null;       // meu participantId
 let myName = '';
 let roomCode = '';
 let audioUnlocked = false;
+const chat = initChat();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
@@ -147,6 +148,8 @@ async function connect() {
   conn.on('StateUpdated', onState);
   conn.on('PositionSync', onPositionSync);
   conn.on('Notice', (m) => toast(m));
+  conn.on('ChatMessage', chat.receive);
+  conn.on('StickerAdded', chat.stickerAdded);
   conn.on('Kicked', () => leaveToLanding('Você foi removido da sala pelo host.'));
 
   conn.onreconnecting(() => toast('Conexão instável, reconectando…'));
@@ -155,8 +158,10 @@ async function connect() {
     // O servidor nos removeu da sala quando a conexão caiu: entramos de novo.
     if (!roomCode) return;
     try {
+      chat.beginJoin();
       const res = await conn.invoke('JoinRoom', roomCode, myName);
       myId = res.participantId;
+      chat.join(res.messages);
       onState(res.state);
       toast('Reconectado.');
     } catch {
@@ -204,6 +209,7 @@ async function enter(mode) {
   $('#btn-create').disabled = $('#btn-join').disabled = true;
   try {
     await connect();
+    chat.beginJoin();
     const res = mode === 'create'
       ? await conn.invoke('CreateRoom', name)
       : await conn.invoke('JoinRoom', code, name);
@@ -213,6 +219,7 @@ async function enter(mode) {
     history.replaceState(null, '', `?room=${roomCode}`);
     $('#landing').hidden = true;
     $('#room').hidden = false;
+    chat.join(res.messages);
     onState(res.state);
   } catch (err) {
     const msg = (err?.message || '').replace(/^.*HubException: /, '');
@@ -223,6 +230,7 @@ async function enter(mode) {
 }
 
 function leaveToLanding(msg) {
+  chat.clear();
   roomCode = '';
   myId = null;
   state = null;
@@ -376,7 +384,8 @@ function renderQueue() {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (!act) return;
       if (act === 'play') invoke('PlayTrack', t.id).catch(() => {});
-      if (act === 'remove') invoke('RemoveTrack', t.id).catch(() => {});
+      if (act === 'remove' && confirm(`Remover “${t.title}” da fila?`))
+        invoke('RemoveTrack', t.id).catch(() => {});
       if (act === 'up') invoke('MoveTrack', t.id, i - 1).catch(() => {});
       if (act === 'down') invoke('MoveTrack', t.id, i + 1).catch(() => {});
     });

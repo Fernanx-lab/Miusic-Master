@@ -51,6 +51,7 @@ public class Permissions
 
 public class Participant
 {
+    public DateTimeOffset LastMessageAt { get; set; }
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public required string ConnectionId { get; set; }
     public required string Name { get; set; }
@@ -76,6 +77,8 @@ public class Track
 
 public class Room
 {
+    public Queue<ChatMessage> Messages { get; } = new();
+    public long LastMessageId { get; set; }
     public required string Code { get; init; }
     public string HostId { get; set; } = "";
     public List<Participant> Participants { get; } = [];
@@ -127,4 +130,5 @@ public record RoomState(
     double Position,
     Permissions DefaultPermissions);
 
-public record JoinResult(string ParticipantId, RoomState State);
+public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt);
+public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages);

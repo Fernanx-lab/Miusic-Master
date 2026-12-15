@@ -12,6 +12,22 @@ dotnet run
 
 Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`).
 
+## Chat da sala
+
+Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. Clique em **GIF**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 50 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
+
+As seis reações locais funcionam sem cadastro. Para buscar outros GIFs, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. Use uma chave de cliente, nunca um segredo. Com a chave configurada, digite um termo para pesquisar no GIPHY ou limpe o campo para voltar às reações locais.
+
+### Figurinhas compartilhadas
+
+Qualquer participante pode clicar no ícone ao lado de **GIF**, escolher **+ Criar** e selecionar PNG, JPG, WebP ou GIF. Confira a prévia, marque o recorte quadrado central se quiser e escolha um nome único. **Salvar** publica a figurinha na galeria de todas as salas e a seleciona no rascunho. Para mandar no chat, pressione **Enviar**. Digite `:` para buscar pelo nome ou `:nome:` para selecionar diretamente.
+
+O navegador recorta e reduz imagens estáticas antes de enviar. A figurinha salva tem até 384 pixels por lado. O servidor aceita até 5 MB, 4096 pixels por lado, 100 quadros e 20 milhões de pixels somados entre os quadros. Para animações acima desses limites, navegadores com ImageDecoder podem reduzir o arquivo e amostrar os quadros antes do envio. Essa conversão usa gifenc 1.0.3 (licença MIT em wwwroot/vendor/gifenc).
+
+A galeria é pública para quem acessa esta instalação. Não há contas, vínculo com o apelido ou exclusão pela interface.
+
+Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado automaticamente. Para mudar a pasta, configure `StickerDirectory`. No Docker Compose, o volume `stickers` mantém os dados em `/app/data` entre recriações do contêiner. Preserve esse volume ao atualizar.
+
 ## Como funciona
 
 1. **Criar sala** → você vira o **host** e recebe um código de 6 letras.
@@ -71,4 +87,4 @@ wwwroot/                   – index.html, style.css, app.js (players e UI)
 - Vídeos com incorporação bloqueada pelo dono são pulados automaticamente.
 - **Abra a jam pelo nome do PC, não pelo IP.** O YouTube recusa músicas de gravadora (erro 150, comum no YouTube Music) quando a página é aberta por um IP como `http://192.168.1.204:8080`; pelo nome (`http://nome-do-pc:8080`) elas tocam. Defina o endereço em `UrlPreferida` (no `docker-compose.yml`, variável `URL_PREFERIDA`): quem abrir pelo IP é levado para ele, ou vê um aviso com o link quando o navegador não consegue confirmar o endereço.
 - Navegadores exigem um clique para liberar áudio; o botão "Entrar na jam" cuida disso.
-- Salas vivem em memória: reiniciar o servidor apaga tudo. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).
+- Salas vivem em memória. Reiniciar o servidor encerra as salas, mas preserva as figurinhas. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).

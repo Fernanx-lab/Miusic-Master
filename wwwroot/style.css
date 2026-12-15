@@ -197,3 +197,52 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
   .layout { grid-template-columns: 1fr; }
   .topbar-actions .btn { padding: 8px 10px; font-size: 13px; }
 }
+
+/* Chat */
+.chat { position: relative; min-width: 0; }
+#chat-log { height: 250px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+#chat-log:empty::before { content: "Comece a conversa com uma mensagem ou um GIF."; display: grid; place-items: center; height: 100%; padding: 0 24px; text-align: center; color: var(--muted); font-size: 14px; }
+.bubble { width: fit-content; max-width: 90%; overflow-wrap: anywhere; margin-bottom: 8px; background: var(--bg-2); font-size: 14px; padding: 8px 11px; border-radius: 12px 12px 12px 3px; }
+.bubble.mine { background: #332958; margin-left: auto; border-radius: 12px 12px 3px 12px; }
+.bubble strong { font-size: 12px; color: #c3b4ff; }
+.bubble time { margin-left: 8px; color: #b4bbcb; font-size: 11px; }
+.bubble img { display: block; width: 180px; max-width: 100%; height: 120px; object-fit: contain; border-radius: 8px; margin-top: 4px; }
+#chat-form { display: flex; gap: 6px; margin-top: 10px; }
+#chat-form input { min-width: 0; }
+#chat-form .btn { display: grid; place-items: center; padding: 0 10px; }
+#gif-toggle { color: #c3b4ff; font-size: 13px; font-weight: bold; }
+#gif-toggle[aria-expanded=true] { border-color: var(--accent); }
+#gif-picker { position: absolute; bottom: 69px; inset-inline: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); }
+#gif-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; max-height: 180px; overflow-y: auto; margin-top: 8px; }
+#gif-grid button { padding: 0; overflow: hidden; }
+#gif-grid button:hover { border-color: var(--accent-2); }
+#gif-grid img { display: block; width: 100%; aspect-ratio: 3/2; object-fit: contain; }
+#gif-status, #gif-credit { font-size: 12px; }
+#gif-grid button[aria-pressed=true] { border-color: var(--accent-2); padding: 3px; background: var(--accent); }
+#gif-preview { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#gif-preview .btn { font-size: 13px; }
+#gif-change { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; }
+#gif-preview img { width: 66px; height: 44px; object-fit: contain; }
+
+/* Galeria compartilhada */
+.media-tabs, .sticker-actions { display: flex; gap: 6px; align-items: center; }
+.media-tabs { margin-bottom: 9px; }
+.media-tabs button[aria-pressed=true], #sticker-toggle[aria-expanded=true] { background: #332958; border-color: var(--accent); color: #d7ccff; }
+#sticker-add { margin-left: auto; }
+#chat-form #sticker-toggle { color: #c3b4ff; padding: 0 7px; }
+#chat-form input { padding-inline: 8px; }
+#gif-grid span { display: block; padding: 3px; overflow: hidden; text-overflow: ellipsis; color: #cfc7ed; font-size: 11px; }
+#gif-status:not(:empty) { padding: 10px; color: var(--muted); text-align: center; }
+#sticker-dialog { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); width: min(360px, 94vw); padding: 22px; }
+#sticker-dialog::backdrop { background: #050711bd; }
+#sticker-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; font-size: 14px; }
+#sticker-form h2 { color: var(--text); }
+#sticker-form .muted { margin: 0; }
+.sticker-file { position: relative; display: grid; place-items: center; gap: 8px; border: 1px dashed var(--accent); padding: 16px; background: var(--bg-2); border-radius: 12px; color: #c3b4ff; min-height: 98px; }
+.sticker-file:focus-within { outline: 2px solid var(--accent); }
+#sticker-file { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#sticker-sample { width: 132px; height: 132px; object-fit: contain; }
+#sticker-sample.square { object-fit: cover; }
+#sticker-error { color: #fca5a5; font-size: 13px; }
+#sticker-error:empty { display: none; }
+.sticker-actions { justify-content: flex-end; }

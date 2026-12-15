@@ -6,7 +6,7 @@ using MiusicMaster.Models;
 namespace MiusicMaster.Services;
 
 /// <summary>Estado em memória de todas as salas. Toda regra de permissão vive aqui.</summary>
-public class RoomManager
+public class RoomManager(StickerStore stickers)
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -28,7 +28,6 @@ public class RoomManager
     public (Room Room, Participant Me) CreateRoom(string connectionId, string name)
     {
         name = CleanName(name);
-        LeaveCurrent(connectionId);
 
         if (_rooms.Count >= MaxRooms)
             throw new HubException("O servidor já tem salas demais abertas. Entre em uma sala existente.");
@@ -60,7 +59,6 @@ public class RoomManager
     {
         name = CleanName(name);
         var room = Get(code) ?? throw new HubException("Sala não encontrada. Confira o código.");
-        LeaveCurrent(connectionId);
 
         var me = new Participant
         {
@@ -79,7 +77,7 @@ public class RoomManager
         return (room, me);
     }
 
-    /// <summary>Remove a conexão da sala. Retorna a sala (se ainda existir) e se houve troca de host.</summary>
+    /// <summary>Retorna a sala mesmo quando vazia para remover a conexão do grupo SignalR.</summary>
     public (Room? Room, Participant? Left, bool HostChanged) LeaveCurrent(string connectionId)
     {
         if (!_connections.TryRemove(connectionId, out var entry)) return (null, null, false);
@@ -96,7 +94,7 @@ public class RoomManager
             if (room.Participants.Count == 0)
             {
                 _rooms.TryRemove(room.Code, out _);
-                return (null, left, false);
+                return (room, left, false);
             }
 
             if (left.IsHost)
@@ -108,6 +106,36 @@ public class RoomManager
         }
         return (room, left, hostChanged);
     }
+
+    public (string Code, ChatMessage Message) SendMessage(string connectionId, string? text, string? gif)
+    {
+        var (room, me) = Require(connectionId);
+        text = text?.Trim() ?? "";
+        if (text.Length > 500 || (text.Length == 0 && gif is null))
+            throw new HubException("Escreva até 500 caracteres ou escolha um GIF.");
+
+        if (gif is not null && !ValidGif(gif) && !stickers.ContainsUrl(gif))
+            throw new HubException("Escolha um GIF da galeria.");
+
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            var now = DateTimeOffset.UtcNow;
+            if (now - me.LastMessageAt < TimeSpan.FromMilliseconds(600))
+                throw new HubException("Aguarde um instante para enviar outra mensagem.");
+            me.LastMessageAt = now;
+            var message = new ChatMessage(++room.LastMessageId, me.Id, me.Name, text, gif, now);
+            room.Messages.Enqueue(message);
+            if (room.Messages.Count > 50) room.Messages.Dequeue();
+            return (room.Code, message);
+        }
+    }
+
+    private static bool ValidGif(string gif) =>
+        gif is "/gifs/bis.gif" or "/gifs/amei.gif" or "/gifs/hit.gif" or "/gifs/dj.gif"
+            or "/gifs/kkk.gif" or "/gifs/danca.gif"
+        || (gif.Length <= 1024 && System.Text.RegularExpressions.Regex.IsMatch(gif,
+            @"\Ahttps://media[0-4]?\.giphy\.com/media/(?:[a-zA-Z0-9_=-]+(?:\.[a-zA-Z0-9_=-]+)*/)*[a-zA-Z0-9_-]+\.gif(?:\?[a-zA-Z0-9_=&%.-]+)?\z"));
 
     // ---------- Fila ----------
 
