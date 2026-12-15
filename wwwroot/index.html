@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 
@@ -116,9 +116,16 @@
 
       <div class="card">
         <form id="add-form" class="add-form">
-          <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off">
+          <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off" maxlength="500">
           <button class="btn primary" id="btn-add">Adicionar</button>
         </form>
+        <div id="search-box" class="search-box" hidden>
+          <div class="search-head">
+            <span id="search-label" class="muted small"></span>
+            <button type="button" class="btn tiny" id="btn-search-close" title="Fechar resultados">✕</button>
+          </div>
+          <ul id="search-results" class="list"></ul>
+        </div>
         <p class="perm-hint" id="add-hint" hidden>Você não tem permissão para adicionar músicas.</p>
       </div>
 
@@ -192,6 +199,7 @@
           <li><b>🗑 Remover</b> · pode tirar músicas dos outros e reordenar</li>
           <li><b>⏯ Controlar</b> · tocar, pausar e avançar no tempo</li>
           <li><b>⏭ Pular</b> · pular e escolher a próxima</li>
+          <li><b>📃 Playlist</b> · importar uma playlist inteira de uma vez</li>
         </ul>
       </div>
     </aside>
@@ -239,6 +247,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js"></script>
 <script src="chat.js"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

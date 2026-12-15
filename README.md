@@ -48,12 +48,27 @@ Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair
 | 🗑 Remover | tirar músicas dos outros e reordenar |
 | ⏯ Controlar | tocar, pausar e avançar no tempo |
 | ⏭ Pular | pular e escolher a próxima |
+| 📃 Playlist | importar uma playlist inteira de uma vez (começa liberada; o host pode bloquear) |
 
 - O **host** tem todas as permissões, sempre.
 - No **Painel do host** você define as permissões padrão de quem entra.
 - Na lista de participantes o host liga/desliga cada permissão por pessoa, pode **expulsar** e **transferir o host**.
 - Qualquer um pode remover a própria música da fila.
 - Se o host sai, o participante mais antigo vira host automaticamente.
+
+### Busca por nome e importação de playlist (YouTube)
+
+Com a chave da YouTube Data API configurada, o campo de adicionar aceita também o **nome da música**: aparece uma lista de resultados (só vídeos da categoria Música que permitem incorporação) com a duração, e cada um tem um botão ➕.
+
+Colar um **link de playlist** do YouTube ou do YouTube Music (`...playlist?list=...`) importa a playlist inteira, respeitando os limites da fila. Se o link tiver música e playlist (`watch?v=...&list=...`), a jam pergunta se é para importar tudo ou só a música. Mixes automáticos (`list=RD...`) e playlists privadas não podem ser importados.
+
+**Configurar a chave:** crie um projeto no Google Cloud, ative a *YouTube Data API v3*, gere uma chave de API e coloque no arquivo `.env` (na pasta do projeto, fora do Git):
+
+```
+YOUTUBE_API_KEY=sua-chave
+```
+
+A cota grátis é de 10.000 unidades por dia: cada busca nova gasta ~101 (dá umas 90 buscas por dia; buscas repetidas vêm do cache por 12 h) e cada 50 músicas de playlist gastam 1. O limite diário de buscas fica em `YouTube:BuscasPorDia` (padrão 90). Sem a chave, a jam funciona como antes, só com links.
 
 ### Volume individual
 

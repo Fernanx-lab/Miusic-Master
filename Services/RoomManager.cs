@@ -143,17 +143,7 @@ public class RoomManager(StickerStore stickers)
         var (room, me) = Require(connectionId);
         Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
 
-        var track = new Track
-        {
-            Provider = link.Provider,
-            ExternalId = link.ExternalId,
-            Url = link.NormalizedUrl,
-            Title = meta.Title,
-            Author = meta.Author,
-            Thumbnail = meta.Thumbnail,
-            AddedById = me.Id,
-            AddedByName = me.Name
-        };
+        var track = NewTrack(link, meta, me);
 
         lock (room.Sync)
         {
@@ -174,6 +164,74 @@ public class RoomManager(StickerStore stickers)
         }
         return room;
     }
+
+    /// <summary>Confere se a pessoa está numa sala e pode adicionar músicas (usado antes de gastar cota do YouTube).</summary>
+    public void EnsureCanAdd(string connectionId)
+    {
+        var (_, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+    }
+
+    /// <summary>Confere se a pessoa pode importar playlist (o host pode bloquear).</summary>
+    public void EnsureCanImport(string connectionId)
+    {
+        var (_, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+        Demand(me, nameof(Permissions.ImportPlaylists), "importar playlists");
+    }
+
+    /// <summary>
+    /// Adiciona várias músicas de uma vez (importação de playlist), até onde os limites deixam.
+    /// Retorna quantas entraram e, se parou antes, o motivo.
+    /// </summary>
+    public (Room Room, int Added, string? StoppedBecause) AddTracks(string connectionId,
+        IEnumerable<(ParsedLink Link, TrackMetadata Meta)> tracks)
+    {
+        var (room, me) = Require(connectionId);
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+        Demand(me, nameof(Permissions.ImportPlaylists), "importar playlists");
+
+        var added = 0;
+        string? stopped = null;
+        lock (room.Sync)
+        {
+            foreach (var (link, meta) in tracks)
+            {
+                if (room.Current is not null && room.Queue.Count >= MaxQueue)
+                {
+                    stopped = "a fila está cheia";
+                    break;
+                }
+                if (!me.IsHost && room.Queue.Count(t => t.AddedById == me.Id) >= MaxQueuedPerPerson)
+                {
+                    stopped = $"cada pessoa pode ter até {MaxQueuedPerPerson} músicas na fila";
+                    break;
+                }
+
+                var track = NewTrack(link, meta, me);
+                if (room.Current is null)
+                {
+                    room.Current = track;
+                    room.SetPosition(0, true);
+                }
+                else room.Queue.Add(track);
+                added++;
+            }
+        }
+        return (room, added, stopped);
+    }
+
+    private static Track NewTrack(ParsedLink link, TrackMetadata meta, Participant me) => new()
+    {
+        Provider = link.Provider,
+        ExternalId = link.ExternalId,
+        Url = link.NormalizedUrl,
+        Title = meta.Title,
+        Author = meta.Author,
+        Thumbnail = meta.Thumbnail,
+        AddedById = me.Id,
+        AddedByName = me.Name
+    };
 
     public Room RemoveTrack(string connectionId, string trackId)
     {

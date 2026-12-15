@@ -9,6 +9,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       # Quem abrir a jam pelo IP é levado para este endereço (se o PC da pessoa achar o nome).
       # Pelo IP o YouTube recusa músicas de gravadora (erro 150). Troque pelo nome do PC servidor.
+      # Chave da YouTube Data API (busca por nome e importação de playlist).
+      # Fica no arquivo .env, que não vai para o Git: YOUTUBE_API_KEY=...
+      YouTube__ApiKey: "${YOUTUBE_API_KEY:-}"
       UrlPreferida: "${URL_PREFERIDA:-http://dev-fernando-pe:8080}"
       # No Docker Desktop (Windows) todo mundo chega com o mesmo IP (o gateway do Docker),
       # então os limites por IP valem para a rede inteira somada: aqui ficam mais folgados.
