@@ -18,6 +18,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, ILogger<JamHub>
 
     public async Task<JoinResult> JoinRoom(string code, string name)
     {
+        if (code is null || code.Length > 12) throw new HubException("Sala não encontrada. Confira o código.");
         var (room, me) = rooms.JoinRoom(Context.ConnectionId, code, name);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("Notice", $"{me.Name} entrou na sala.");
@@ -55,7 +56,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, ILogger<JamHub>
 
     public async Task AddTrack(string url)
     {
-        if (!MusicLinkParser.TryParse(url, out var link) || link is null)
+        if (url is null || url.Length > 500 || !MusicLinkParser.TryParse(url, out var link) || link is null)
             throw new HubException("Link não reconhecido. Use um link do YouTube, YouTube Music ou Spotify.");
 
         var meta = await metadata.FetchAsync(link, Context.ConnectionAborted);
