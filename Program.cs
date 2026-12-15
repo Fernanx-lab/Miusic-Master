@@ -8,7 +8,7 @@ using MiusicMaster.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------- Limites do servidor ----------
-// Ninguém aqui envia arquivos: corpos grandes e conexões demais só servem para travar o servidor.
+// Somente a rota de criação de figurinhas aceita arquivos acima do limite padrão.
 builder.WebHost.ConfigureKestrel(k =>
 {
     k.Limits.MaxConcurrentConnections = 1000;
@@ -69,6 +69,7 @@ builder.Services
 
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton<HubRateLimitFilter>();
+builder.Services.AddSingleton<StickerStore>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<YouTubeDataService>(c =>
 {
@@ -107,6 +108,8 @@ app.UseDefaultFiles();
 app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
+app.MapStickers();
+app.MapGet("/api/chat/config", () => new { giphyKey = builder.Configuration["Giphy:PublicKey"] });
 
 // Endereço preferido da jam (ex.: http://nome-do-pc:8080). O YouTube bloqueia músicas
 // de gravadora (erro 150) quando a página é aberta por um IP numérico; com o nome, toca.
