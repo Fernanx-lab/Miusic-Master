@@ -130,5 +130,6 @@ public record RoomState(
     double Position,
     Permissions DefaultPermissions);
 
-public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt);
+public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
+    bool IsNotice = false);
 public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages);

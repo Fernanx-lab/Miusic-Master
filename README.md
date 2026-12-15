@@ -30,13 +30,15 @@ Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado aut
 
 ## Como funciona
 
-1. **Criar sala** → você vira o **host** e recebe um código de 6 letras.
+1. **Criar nova sala** → digite seu apelido e clique nesse botão para ser o **host**. Para entrar em uma sala existente, informe o apelido e o código de seis caracteres e clique em **Entrar na sala**.
 2. **Convidar** → botão "Copiar link" (`/?room=CÓDIGO`) ou "Copiar código".
 3. **Adicionar música** → cole um link no campo. Aceita:
    - `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`
    - `music.youtube.com/watch?v=…`
    - `open.spotify.com/track|album|playlist|episode/…` e `spotify:track:…`
 4. A primeira música começa a tocar; as demais entram na fila. Quando termina, avança sozinha.
+
+Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair da sala. O chat mostra a mudança para todos e mantém os nomes das mensagens anteriores.
 
 ### Permissões
 

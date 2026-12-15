@@ -62,22 +62,55 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .hint { color: var(--muted); font-size: 13px; text-align: center; margin-top: 18px; }
 
 /* ---------- landing ---------- */
-.landing { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.landing { min-height: 100svh; display: grid; justify-items: center; align-content: center; padding: 24px 16px; }
 .landing-card {
-  width: 100%; max-width: 440px; background: var(--card); border: 1px solid var(--border);
-  border-radius: 20px; padding: 32px 28px; box-shadow: var(--shadow);
+  width: min(100%, 852px); display: grid; grid-template-columns: 45% 55%; overflow: hidden;
+  border-radius: 26px; background: #161925; border: 1px solid #33354a; box-shadow: 0 28px 85px #0005;
 }
-.brand { text-align: center; }
-.brand-icon { font-size: 44px; display: block; }
+.brand {
+  position: relative; overflow: hidden; isolation: isolate; padding: 38px 36px;
+  background: radial-gradient(ellipse at 92% 95%, #b9a6ff, transparent 57%), linear-gradient(145deg,#35216a,#7048e6 68%,#9e7dfd);
+}
+.wordmark { display: flex; align-items: center; gap: 10px; color: white; font-size: 22px; font-weight: 700; letter-spacing: -.04em; }
+.wordmark svg { color: #8bf4d7; }
+.brand p { color: white; font-size: clamp(28px,4vw,36px); font-weight: 700; line-height: 1.1; letter-spacing: -.05em; margin: 40px 0 0; }
+.vinyl {
+  position: absolute; z-index: -1; width: 110%; aspect-ratio: 1; left: 12%; top: 50%; border-radius: 50%;
+  background: radial-gradient(circle, #16122b 2%, #94f4d6 2.3% 18%, #6ddabb 18.3% 18.7%, #94f4d6 19% 22%, #10101d 22.3% 24%, transparent 24.4%),
+    repeating-radial-gradient(circle,transparent 0 3px,#b09cfc35 3.5px 4px),
+    repeating-conic-gradient(from 22deg,#111020 0deg,#3d355b 28deg,#161628 56deg,#090915 90deg,#353054 128deg,#111020 180deg);
+  box-shadow: 0 0 0 3px #111020, 0 0 0 5px #ac99f5, 0 0 0 18px #d5caff29, 0 0 0 19px #e6dcff50, 0 16px 55px #160b49aa;
+}
 .brand-icon.small { font-size: 28px; }
-.brand h1 { font-size: 28px; margin: 6px 0 4px; }
-.brand p { color: var(--muted); margin: 0; font-size: 14px; }
-.landing-actions { display: flex; flex-direction: column; gap: 12px; }
-.landing-actions .primary { width: 100%; }
-.or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
-.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.join-row { display: flex; gap: 8px; }
-.join-row input { text-transform: uppercase; letter-spacing: .25em; font-weight: 600; text-align: center; }
+.landing-actions { padding: 42px clamp(24px,5vw,48px); display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
+.landing-actions h1 { font-size: 28px; letter-spacing: -.04em; margin-bottom: 6px; }
+.landing-actions .field, .landing-actions .error { margin: 0; }
+.landing-actions .field span { font-weight: 500; font-size: 14px; color: #d2d4e2; margin-bottom: 8px; }
+.landing-actions input { height: 48px; background: #0f121c; border-color: #353849; }
+.landing-actions input::placeholder { color: #868da3; }
+.landing-actions .error { font-size: 14px; line-height: 1.45; }
+#code:not(:placeholder-shown) { text-transform: uppercase; letter-spacing: .18em; font-weight: 600; }
+.landing-actions .btn { display: flex; justify-content: center; align-items: center; gap: 9px; height: 48px; font-weight: 600; }
+#btn-join { color: white; background: #6b48e8; margin-top: 3px; }
+#btn-join:hover { background: #7856ee; }
+#btn-create { border-color: #414458; background: transparent; }
+#btn-create:hover { background: #26293c; }
+#btn-create span { font-size: 21px; color: #bcadff; }
+.or { display: flex; align-items: center; gap: 12px; color: #a4a7bc; font-size: 13px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: #303346; }
+.landing .hint { margin: 20px 0 0; color: #a4a7bc; }
+.hint span { margin: 0 6px; }
+.chat-notice { color: #b3b8ca; font-size: 12px; text-align: center; overflow-wrap: anywhere; margin: 10px 0; line-height: 1.5; }
+.chat-notice time { color: var(--muted); }
+#rename-form .muted { margin-bottom: 20px; }
+@media (max-width: 720px) {
+  .landing-card { max-width: 440px; grid-template-columns: 100%; border-radius: 20px; }
+  .brand { padding: 24px; }
+  .brand p { display: none; }
+  .vinyl { width: 38%; top: -12%; left: 77%; }
+  .landing-actions { padding: 24px; gap: 14px; }
+  .landing-actions h1 { font-size: 24px; margin: 0; }
+}
 
 /* ---------- sala ---------- */
 .room { max-width: 1200px; margin: 0 auto; padding: 16px; }
@@ -225,7 +258,7 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 #gif-preview img { width: 66px; height: 44px; object-fit: contain; }
 
 /* Galeria compartilhada */
-.media-tabs, .sticker-actions { display: flex; gap: 6px; align-items: center; }
+.media-tabs, .dialog-actions { display: flex; gap: 6px; align-items: center; }
 .media-tabs { margin-bottom: 9px; }
 .media-tabs button[aria-pressed=true], #sticker-toggle[aria-expanded=true] { background: #332958; border-color: var(--accent); color: #d7ccff; }
 #sticker-add { margin-left: auto; }
@@ -233,8 +266,8 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 #chat-form input { padding-inline: 8px; }
 #gif-grid span { display: block; padding: 3px; overflow: hidden; text-overflow: ellipsis; color: #cfc7ed; font-size: 11px; }
 #gif-status:not(:empty) { padding: 10px; color: var(--muted); text-align: center; }
-#sticker-dialog { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); width: min(360px, 94vw); padding: 22px; }
-#sticker-dialog::backdrop { background: #050711bd; }
+dialog { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); width: min(360px, 94vw); padding: 22px; }
+dialog::backdrop { background: #050711bd; }
 #sticker-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; font-size: 14px; }
 #sticker-form h2 { color: var(--text); }
 #sticker-form .muted { margin: 0; }
@@ -245,4 +278,4 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 #sticker-sample.square { object-fit: cover; }
 #sticker-error { color: #fca5a5; font-size: 13px; }
 #sticker-error:empty { display: none; }
-.sticker-actions { justify-content: flex-end; }
+.dialog-actions { justify-content: flex-end; }

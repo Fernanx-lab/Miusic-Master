@@ -125,8 +125,7 @@ public class RoomManager(StickerStore stickers)
                 throw new HubException("Aguarde um instante para enviar outra mensagem.");
             me.LastMessageAt = now;
             var message = new ChatMessage(++room.LastMessageId, me.Id, me.Name, text, gif, now);
-            room.Messages.Enqueue(message);
-            if (room.Messages.Count > 50) room.Messages.Dequeue();
+            RememberMessage(room, message);
             return (room.Code, message);
         }
     }
@@ -345,11 +344,27 @@ public class RoomManager(StickerStore stickers)
         return room;
     }
 
-    public Room Rename(string connectionId, string name)
+    private static void RememberMessage(Room room, ChatMessage message)
+    {
+        room.Messages.Enqueue(message);
+        if (room.Messages.Count > 50) room.Messages.Dequeue();
+    }
+
+    public (Room Room, ChatMessage? Notice) Rename(string connectionId, string name)
     {
         var (room, me) = Require(connectionId);
-        lock (room.Sync) { me.Name = CleanName(name); }
-        return room;
+        if (string.IsNullOrWhiteSpace(name)) throw new HubException("Digite um apelido.");
+        var newName = CleanName(name);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            if (newName == me.Name) return (room, null);
+            var notice = new ChatMessage(++room.LastMessageId, me.Id, me.Name,
+                $"{me.Name} mudou de nome para {newName}.", null, DateTimeOffset.UtcNow, IsNotice: true);
+            me.Name = newName;
+            RememberMessage(room, notice);
+            return (room, notice);
+        }
     }
 
     // ---------- Internos ----------

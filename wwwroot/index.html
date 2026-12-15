@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 
@@ -20,29 +20,33 @@
 <!-- ===== Tela inicial ===== -->
 <section id="landing" class="landing">
   <div class="landing-card">
-    <div class="brand">
-      <span class="brand-icon">🎧</span>
-      <h1>MiusicMaster</h1>
-      <p>Jam musical em tempo real. Crie uma sala, convide a galera e montem a fila juntos.</p>
-    </div>
-
-    <label class="field">
-      <span>Seu nome</span>
-      <input id="name" maxlength="24" placeholder="Como quer ser chamado?" autocomplete="nickname">
-    </label>
-
-    <div class="landing-actions">
-      <button id="btn-create" class="btn primary big">Criar sala</button>
-      <div class="or"><span>ou entrar com código</span></div>
-      <div class="join-row">
-        <input id="code" maxlength="6" placeholder="CÓDIGO" autocapitalize="characters" spellcheck="false">
-        <button id="btn-join" class="btn big">Entrar</button>
+    <header class="brand">
+      <div class="wordmark">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M4 13v6 M10 8v16 M16 3v26 M22 10v12 M28 13v6"/></svg>
+        MiusicMaster
       </div>
-    </div>
-
-    <p id="landing-error" class="error" hidden></p>
-    <p class="hint">Aceita links do <b>YouTube</b>, <b>YouTube Music</b> e <b>Spotify</b>.</p>
+      <p>Sua turma,<br>no mesmo ritmo.</p>
+      <div class="vinyl" aria-hidden="true"></div>
+    </header>
+    <form class="landing-actions" id="join-form">
+      <h1>Entrar na sala</h1>
+      <label class="field">
+        <span>Seu apelido</span>
+        <input id="name" maxlength="24" placeholder="Como quer ser chamado?" autocomplete="nickname">
+      </label>
+      <label class="field">
+        <span>Código da sala</span>
+        <input id="code" maxlength="6" placeholder="Ex. ABC123" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <p id="landing-error" class="error" role="alert" hidden></p>
+      <button id="btn-join" type="submit" class="btn primary big">Entrar na sala
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </button>
+      <div class="or">ou</div>
+      <button id="btn-create" type="button" class="btn big"><span aria-hidden="true">＋</span> Criar nova sala</button>
+    </form>
   </div>
+  <p class="hint">YouTube <span>·</span> YouTube Music <span>·</span> Spotify</p>
 </section>
 
 <!-- ===== Sala ===== -->
@@ -56,6 +60,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="btn-rename" class="btn">Mudar apelido</button>
       <button id="btn-copy-link" class="btn">🔗 Copiar link</button>
       <button id="btn-copy-code" class="btn">#️⃣ Copiar código</button>
       <button id="btn-leave" class="btn danger-outline">Sair</button>
@@ -190,6 +195,21 @@
   </div>
 </section>
 
+<dialog id="rename-dialog" aria-labelledby="rename-heading">
+  <form id="rename-form">
+    <h2 id="rename-heading">Mudar apelido</h2>
+    <label class="field">
+      <span>Novo apelido</span>
+      <input id="new-name" maxlength="24" autocomplete="off" required>
+    </label>
+    <p class="muted small">A mudança será anunciada no chat da sala.</p>
+    <p id="rename-error" class="error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="rename-cancel">Cancelar</button>
+      <button class="btn primary" id="rename-save">Salvar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="sticker-dialog" aria-labelledby="sticker-heading">
   <form id="sticker-form">
     <h2 id="sticker-heading">Criar figurinha</h2>
@@ -205,7 +225,7 @@
       <input id="sticker-name" placeholder="ex. dj_da_galera" maxlength="32" autocomplete="off" required>
     </label>
     <div id="sticker-error" role="alert"></div>
-    <div class="sticker-actions">
+    <div class="dialog-actions">
       <button type="button" class="btn" id="sticker-cancel">Cancelar</button>
       <button class="btn primary" id="sticker-save">Salvar</button>
     </div>
@@ -216,6 +236,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js"></script>
 <script src="chat.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

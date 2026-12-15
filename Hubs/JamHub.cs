@@ -142,7 +142,10 @@ public class JamHub(RoomManager rooms, MetadataService metadata, ILogger<JamHub>
 
     public async Task Rename(string name)
     {
-        await Broadcast(rooms.Rename(Context.ConnectionId, name));
+        var (room, notice) = rooms.Rename(Context.ConnectionId, name);
+        if (notice is null) return;
+        await Clients.Group(room.Code).SendAsync("ChatMessage", room.Code, notice);
+        await Broadcast(room);
     }
 
     private Task Broadcast(Room room)

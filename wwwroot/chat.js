@@ -42,7 +42,10 @@ function initChat() {
     author.textContent = mine ? 'Você' : m.author;
     const time = document.createElement('time');
     time.textContent = new Date(m.sentAt).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
-    row.append(author, time);
+    if (m.isNotice) {
+      row.className = 'chat-notice';
+      row.append(time);
+    } else row.append(author, time);
     if (m.gif) {
       const image = new Image();
       image.alt = m.gif.startsWith('/api/stickers/') ? ':' + m.gif.split('/').pop() + ':' : 'GIF de ' + m.author;

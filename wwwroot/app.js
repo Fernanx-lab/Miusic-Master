@@ -64,12 +64,21 @@ async function copy(text, okMsg) {
   }
 }
 
+const connectionError = 'Não foi possível conectar ao MiusicMaster. Tente novamente em alguns instantes.';
+
+function userMessage(err, fallback) {
+  // Apenas as mensagens de negócio do hub são destinadas aos participantes.
+  const message = err?.message?.match(/\bHubException:\s*(.+)/)?.[1];
+  if (message) return message;
+  if (err?.statusCode === 429) return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
+  return conn?.state === 'Connected' ? fallback : connectionError;
+}
+
 async function invoke(method, ...args) {
   try {
     return await conn.invoke(method, ...args);
   } catch (err) {
-    const msg = (err?.message || '').replace(/^.*HubException: /, '');
-    toast(msg || 'Algo deu errado.', true);
+    toast(userMessage(err, 'Não foi possível concluir essa ação. Tente novamente.'), true);
     throw err;
   }
 }
@@ -137,8 +146,7 @@ async function reloadIfUpdated() {
 }
 
 // ---------------------------------------------------------------- conexão
-async function connect() {
-  if (conn) return;
+function initConnection() {
   conn = new signalR.HubConnectionBuilder()
     .withUrl('/hub')
     .withAutomaticReconnect()
@@ -164,16 +172,16 @@ async function connect() {
       chat.join(res.messages);
       onState(res.state);
       toast('Reconectado.');
-    } catch {
-      leaveToLanding('A sala foi encerrada enquanto você estava desconectado.');
+    } catch (err) {
+      leaveToLanding(userMessage(err, 'Não foi possível voltar à sala. Tente entrar novamente.'));
     }
   });
   conn.onclose(async () => {
     if (await reloadIfUpdated()) return;
-    if (roomCode) leaveToLanding('Conexão perdida com o servidor.');
+    if (roomCode && conn.state === 'Disconnected') {
+      leaveToLanding('A conexão com a sala foi perdida. Tente entrar novamente.');
+    }
   });
-
-  await conn.start();
 }
 
 // ---------------------------------------------------------------- landing
@@ -184,11 +192,15 @@ function initLanding() {
   if (codeFromUrl) $('#code').value = codeFromUrl;
 
   $('#btn-create').addEventListener('click', () => enter('create'));
-  $('#btn-join').addEventListener('click', () => enter('join'));
-  $('#code').addEventListener('keydown', (e) => e.key === 'Enter' && enter('join'));
-  $('#name').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') enter($('#code').value.trim() ? 'join' : 'create');
+  $('#join-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('#name').value.trim() && !$('#code').value.trim()) {
+      $('#code').focus();
+      return showLandingError('Informe o código ou escolha “Criar nova sala”.');
+    }
+    enter('join');
   });
+  $('#join-form').addEventListener('input', () => showLandingError(''));
 }
 
 function showLandingError(msg) {
@@ -198,9 +210,13 @@ function showLandingError(msg) {
 }
 
 async function enter(mode) {
+  if ($('#btn-create').disabled) return;
   const name = $('#name').value.trim();
   const code = $('#code').value.trim().toUpperCase();
-  if (!name) return showLandingError('Diga seu nome para entrar.');
+  if (!name) {
+    $('#name').focus();
+    return showLandingError('Digite seu apelido para continuar.');
+  }
   if (mode === 'join' && code.length !== 6) return showLandingError('O código da sala tem 6 caracteres.');
   showLandingError('');
   localStorage.setItem('jam.name', name);
@@ -208,7 +224,11 @@ async function enter(mode) {
 
   $('#btn-create').disabled = $('#btn-join').disabled = true;
   try {
-    await connect();
+    if (!conn) initConnection();
+    if (conn.state === 'Disconnected') await conn.start();
+    if (conn.state !== 'Connected') {
+      return showLandingError('Estamos restabelecendo a conexão. Tente novamente em alguns instantes.');
+    }
     chat.beginJoin();
     const res = mode === 'create'
       ? await conn.invoke('CreateRoom', name)
@@ -222,14 +242,15 @@ async function enter(mode) {
     chat.join(res.messages);
     onState(res.state);
   } catch (err) {
-    const msg = (err?.message || '').replace(/^.*HubException: /, '');
-    showLandingError(msg || 'Não foi possível entrar na sala.');
+    const action = mode === 'create' ? 'criar a sala' : 'entrar na sala';
+    showLandingError(userMessage(err, `Não foi possível ${action}. Tente novamente.`));
   } finally {
     $('#btn-create').disabled = $('#btn-join').disabled = false;
   }
 }
 
 function leaveToLanding(msg) {
+  $('#rename-dialog').close();
   chat.clear();
   roomCode = '';
   myId = null;
@@ -244,6 +265,38 @@ function leaveToLanding(msg) {
 
 // ---------------------------------------------------------------- sala: eventos de UI
 function initRoom() {
+  const rename = $('#rename-dialog'), nickname = $('#new-name');
+  const save = $('#rename-save'), cancel = $('#rename-cancel'), error = $('#rename-error');
+  $('#btn-rename').onclick = () => {
+    nickname.value = myName;
+    error.hidden = true;
+    rename.showModal();
+    nickname.select();
+  };
+  cancel.onclick = () => rename.close();
+  rename.oncancel = e => { if (save.disabled) e.preventDefault(); };
+  $('#rename-form').onsubmit = async e => {
+    e.preventDefault();
+    if (save.disabled) return;
+    const name = nickname.value.trim();
+    if (!name) {
+      error.textContent = 'Digite um apelido.';
+      error.hidden = false;
+      nickname.focus();
+      return;
+    }
+    if (name === myName) return rename.close();
+    save.disabled = cancel.disabled = nickname.disabled = true;
+    try {
+      await conn.invoke('Rename', name);
+      rename.close();
+    } catch (err) {
+      error.textContent = userMessage(err, 'Não foi possível mudar o apelido. Tente novamente.');
+      error.hidden = false;
+    } finally {
+      save.disabled = cancel.disabled = nickname.disabled = false;
+    }
+  };
   $('#btn-copy-link').addEventListener('click', () =>
     copy(`${location.origin}${location.pathname}?room=${roomCode}`, 'Link copiado! Mande para a galera.'));
   $('#btn-copy-code').addEventListener('click', () => copy(roomCode, 'Código copiado!'));
@@ -296,6 +349,11 @@ function initRoom() {
 function onState(s) {
   state = s;
   if (!me()) return; // estado antigo ou fomos removidos
+  if (myName !== me().name) {
+    myName = me().name;
+    $('#name').value = myName;
+    localStorage.setItem('jam.name', myName);
+  }
   render();
   player.apply(s);
 }
