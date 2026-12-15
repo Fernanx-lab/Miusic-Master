@@ -14,9 +14,11 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 
 ## Chat da sala
 
-Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. Clique em **GIF**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 50 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
+Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. Clique em **GIF**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 200 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
 
-As seis reações locais funcionam sem cadastro. Para buscar outros GIFs, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. Use uma chave de cliente, nunca um segredo. Com a chave configurada, digite um termo para pesquisar no GIPHY ou limpe o campo para voltar às reações locais.
+Use **Ampliar** para ler a conversa em uma janela maior. **Participantes** abre a lista sobre o chat. Clique fora ou pressione Esc para recolher. A lixeira permite apagar o próprio envio após confirmação. O texto e a mídia dão lugar ao aviso “Mensagem apagada” para toda a sala. A figurinha original continua na galeria. O vínculo com o autor vale para a participação atual e muda ao sair ou reconectar.
+
+O seletor mostra seis reações locais e GIFs em alta. Digite um termo para pesquisar no próprio chat. A busca envia o termo ao [GifSnap](https://gifsnap.com/docs) por padrão. Para usar o GIPHY, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. O chat também aceita links diretos de imagens do Tenor com final `.gif`.
 
 ### Figurinhas compartilhadas
 
@@ -40,7 +42,11 @@ Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado aut
 
 Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair da sala. O chat mostra a mudança para todos e mantém os nomes das mensagens anteriores.
 
+Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte central e clique em **Salvar**. Clique no nome ou na miniatura de alguém com foto para ampliá-la. A foto é estática, tem até 320 × 320 pixels e 48 KB e fica apenas na memória durante a participação na sala. Ao sair, a foto é descartada. O navegador tenta restaurá-la em reconexões automáticas.
+
 ### Permissões
+
+**Votar para pular** fica disponível durante a reprodução, inclusive para quem não pode pular diretamente. A votação começa habilitada e o host pode desativá-la no painel. Cada participante conta uma vez por faixa. A maioria é recalculada quando alguém entra ou sai. Trocar de faixa ou desativar a votação zera os votos.
 
 | Permissão | O que libera |
 |---|---|

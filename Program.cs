@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.SignalR;
 using MiusicMaster.Hubs;
+using MiusicMaster.Models;
 using MiusicMaster.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -109,6 +110,16 @@ app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
 app.MapStickers();
+app.MapGet("/api/rooms/{code}/photos/{id:guid}", (string code, Guid id, RoomManager rooms, HttpResponse response) =>
+{
+    var room = rooms.Get(code);
+    if (room is null) return Results.NotFound();
+    ParticipantPhoto? photo;
+    lock (room.Sync)
+        photo = room.Participants.FirstOrDefault(p => p.Photo?.Id == id)?.Photo;
+    response.Headers.CacheControl = "private, no-store";
+    return photo is null ? Results.NotFound() : Results.Bytes(photo.Bytes, "image/jpeg");
+});
 app.MapGet("/api/chat/config", () => new { giphyKey = builder.Configuration["Giphy:PublicKey"] });
 
 // Endereço preferido da jam (ex.: http://nome-do-pc:8080). O YouTube bloqueia músicas

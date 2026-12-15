@@ -29,6 +29,7 @@ let myName = '';
 let roomCode = '';
 let audioUnlocked = false;
 const chat = initChat();
+const photos = initPhotos();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
@@ -181,6 +182,7 @@ function initConnection() {
       myId = res.participantId;
       chat.join(res.messages);
       onState(res.state);
+      photos.restore();
       toast('Reconectado.');
     } catch (err) {
       leaveToLanding(userMessage(err, 'Não foi possível voltar à sala. Tente entrar novamente.'));
@@ -260,6 +262,7 @@ async function enter(mode) {
 }
 
 function leaveToLanding(msg) {
+  photos.clear();
   $('#rename-dialog').close();
   chat.clear();
   roomCode = '';
@@ -354,6 +357,20 @@ function initRoom() {
     invoke(state.isPlaying ? 'Pause' : 'Play').catch(() => {});
   });
   $('#btn-skip').addEventListener('click', () => invoke('Skip').catch(() => {}));
+  $('#vote-skip').onclick = async e => {
+    const button = e.currentTarget;
+    if (!state?.current) return;
+    button.disabled = true;
+    try { await invoke('VoteSkip', state.current.id); }
+    catch { button.disabled = false; }
+  };
+  $('#voting-enabled').onchange = async e => {
+    const box = e.currentTarget;
+    box.disabled = true;
+    try { await invoke('SetVoting', box.checked); }
+    catch { box.checked = state?.votingEnabled ?? false; }
+    finally { box.disabled = false; }
+  };
 
   const seek = $('#seek');
   let seeking = false;
@@ -501,6 +518,12 @@ function render() {
   $('#seek').disabled = !ctrl || !cur;
   $('#btn-skip').disabled = !can('skip') || !cur;
   $('#controls-hint').hidden = ctrl;
+  $('#voting-enabled').checked = s.votingEnabled;
+  $('#vote-row').hidden = !s.votingEnabled || !cur;
+  const voted = s.skipVotes?.includes(myId);
+  $('#vote-skip').disabled = !!voted;
+  $('#vote-skip').textContent = voted ? 'Você já votou' : 'Votar para pular';
+  $('#vote-count').textContent = `${s.skipVotes.length} de ${s.votesNeeded} ${s.votesNeeded === 1 ? 'voto' : 'votos'}`;
 
   // adicionar
   const add = can('addTracks');
@@ -525,7 +548,8 @@ function trackItem(t, idx, actionsHtml) {
     ${thumb}
     <div class="info">
       <div class="title" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
-      <div class="sub">${providerLabel(t.provider)}${t.author ? ' · ' + escapeHtml(t.author) : ''} · por ${escapeHtml(t.addedByName)}</div>
+      <div class="sub">${providerLabel(t.provider)}${t.author ? ' · ' + escapeHtml(t.author) : ''}</div>
+      <div class="added-by">Adicionada por <bdi>${escapeHtml(t.addedByName)}</bdi></div>
     </div>
     <div class="actions">${actionsHtml}</div>`;
   return li;
@@ -586,6 +610,7 @@ function permToggle(key, checked, disabled, onChange) {
 }
 
 function renderPeople() {
+  photos.sync(state.participants);
   const ul = $('#people');
   ul.innerHTML = '';
   const people = [...state.participants].sort((a, b) => (b.isHost - a.isHost) || (new Date(a.joinedAt) - new Date(b.joinedAt)));
@@ -597,8 +622,7 @@ function renderPeople() {
     li.className = 'person';
     const row = document.createElement('div');
     row.className = 'person-row';
-    row.innerHTML = `
-      <div class="name">${p.isHost ? '👑' : '🎵'} <span>${escapeHtml(p.name)}</span> ${p.id === myId ? '<em class="me">(você)</em>' : ''}</div>`;
+    row.append(photos.person(p));
     li.appendChild(row);
 
     if (host && !p.isHost) {

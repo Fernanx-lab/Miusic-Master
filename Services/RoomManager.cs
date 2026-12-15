@@ -16,6 +16,7 @@ public class RoomManager(StickerStore stickers)
     public const int MaxQueue = 200;
     public const int MaxQueuedPerPerson = 15;
     private const int MaxHistory = 50;
+    private const int MaxChatMessages = 200;
     private const double MaxPositionSeconds = 24 * 3600;
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, (string Code, string ParticipantId)> _connections = new();
@@ -90,6 +91,7 @@ public class RoomManager(StickerStore stickers)
             left = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
             if (left is null) return (room, null, false);
             room.Participants.Remove(left);
+            RemoveVote(room, left.Id);
 
             if (room.Participants.Count == 0)
             {
@@ -130,9 +132,29 @@ public class RoomManager(StickerStore stickers)
         }
     }
 
+    public (string Code, ChatMessage Message) DeleteMessage(string connectionId, long id)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            var index = room.Messages.FindIndex(m => m.Id == id);
+            if (index < 0) throw new HubException("Essa mensagem já saiu do histórico.");
+            var message = room.Messages[index];
+            if (!room.Participants.Contains(me) || message.AuthorId != me.Id || message.IsNotice)
+                throw new HubException("Você só pode apagar suas próprias mensagens.");
+            var deleted = message with { Text = "", Gif = null, Deleted = true };
+            room.Messages[index] = deleted;
+            return (room.Code, deleted);
+        }
+    }
+
     private static bool ValidGif(string gif) =>
         gif is "/gifs/bis.gif" or "/gifs/amei.gif" or "/gifs/hit.gif" or "/gifs/dj.gif"
             or "/gifs/kkk.gif" or "/gifs/danca.gif"
+        || System.Text.RegularExpressions.Regex.IsMatch(gif,
+            @"\Ahttps://media\.gifsnap\.com/gifs/[A-Za-z0-9_-]{1,240}\.(gif|webp)\z")
+        || (gif.Length <= 500 && System.Text.RegularExpressions.Regex.IsMatch(gif,
+            @"\Ahttps://media[0-9]?\.tenor\.com/[A-Za-z0-9_-]+/[A-Za-z0-9_%-]+\.gif\z"))
         || (gif.Length <= 1024 && System.Text.RegularExpressions.Regex.IsMatch(gif,
             @"\Ahttps://media[0-4]?\.giphy\.com/media/(?:[a-zA-Z0-9_=-]+(?:\.[a-zA-Z0-9_=-]+)*/)*[a-zA-Z0-9_-]+\.gif(?:\?[a-zA-Z0-9_=&%.-]+)?\z"));
 
@@ -300,6 +322,40 @@ public class RoomManager(StickerStore stickers)
         return room;
     }
 
+    public Room SetVoting(string connectionId, bool enabled)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me) || !me.IsHost)
+                throw new HubException("Somente o host pode configurar a votação.");
+            room.VotingEnabled = enabled;
+            if (!enabled) room.SkipVotes.Clear();
+        }
+        return room;
+    }
+
+    public Room VoteSkip(string connectionId, string trackId)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            if (!room.VotingEnabled) throw new HubException("O host desativou a votação.");
+            if (room.Current is null || room.Current.Id != trackId)
+                throw new HubException("Essa música já terminou.");
+            if (!room.SkipVotes.Add(me.Id)) throw new HubException("Você já votou nesta música.");
+            if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
+        }
+        return room;
+    }
+
+    private static void RemoveVote(Room room, string id)
+    {
+        room.SkipVotes.Remove(id);
+        if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
+    }
+
     public Room Skip(string connectionId)
     {
         var (room, me) = Require(connectionId);
@@ -317,6 +373,7 @@ public class RoomManager(StickerStore stickers)
             var idx = room.Queue.FindIndex(t => t.Id == trackId);
             if (idx < 0) throw new HubException("Música não está mais na fila.");
             AddToHistory(room, room.Current);
+            room.SkipVotes.Clear();
             room.Current = room.Queue[idx];
             room.Queue.RemoveAt(idx);
             room.SetPosition(0, true);
@@ -385,6 +442,7 @@ public class RoomManager(StickerStore stickers)
                      ?? throw new HubException("Participante não encontrado.");
             if (target.Id == me.Id) throw new HubException("Você não pode remover a si mesmo.");
             room.Participants.Remove(target);
+            RemoveVote(room, target.Id);
         }
         _connections.TryRemove(target.ConnectionId, out _);
         return (room, target);
@@ -404,8 +462,20 @@ public class RoomManager(StickerStore stickers)
 
     private static void RememberMessage(Room room, ChatMessage message)
     {
-        room.Messages.Enqueue(message);
-        if (room.Messages.Count > 50) room.Messages.Dequeue();
+        room.Messages.Add(message);
+        if (room.Messages.Count > MaxChatMessages) room.Messages.RemoveAt(0);
+    }
+
+    public Room SetPhoto(string connectionId, string participantId, ParticipantPhoto? photo)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (me.Id != participantId || !room.Participants.Contains(me))
+                throw new HubException("Você saiu da sala.");
+            me.Photo = photo;
+        }
+        return room;
     }
 
     public (Room Room, ChatMessage? Notice) Rename(string connectionId, string name)
@@ -454,6 +524,7 @@ public class RoomManager(StickerStore stickers)
 
     private static void Advance(Room room)
     {
+        room.SkipVotes.Clear();
         AddToHistory(room, room.Current);
         if (room.Queue.Count > 0)
         {

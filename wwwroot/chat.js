@@ -3,6 +3,21 @@ function initChat() {
   const form = $('#chat-form'), input = $('#chat-text');
   const toggle = $('#gif-toggle'), picker = $('#gif-picker'), preview = $('#gif-preview');
   const search = $('#gif-search'), grid = $('#gif-grid'), status = $('#gif-status');
+  const credit = $('#gif-credit'), expand = $('#chat-expand');
+  const dialog = $('#chat-dialog'), card = $('.chat');
+  const people = $('#participants');
+  document.addEventListener('pointerdown', e => {
+    if (people.open && !people.contains(e.target)) people.open = false;
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !people.open || $('#photo-dialog').open) return;
+    e.preventDefault();
+    people.open = false;
+    people.querySelector('summary').focus();
+  });
+  people.ontoggle = () => { if (people.open && !picker.hidden) showPicker(false); };
+  const historyLimit = 200;
+  const tenorGif = /^https:\/\/media[0-9]?\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_%-]+\.gif$/;
   const reactions = [
     ['bis', 'Bis, de novo'], ['amei', 'Amei, amor'], ['hit', 'Hit, sucesso'],
     ['dj', 'DJ, aumenta'], ['kkk', 'KKK, risada'], ['danca', 'Dança, festa']
@@ -32,9 +47,35 @@ function initChat() {
   const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 35;
   log.onscroll = () => { if (nearBottom()) more.hidden = true; };
 
-  function append(m) {
+  function toggleSize(open) {
+    people.open = false;
+    const atEnd = nearBottom();
+    const top = log.getBoundingClientRect().top;
+    const anchor = atEnd ? null : Array.from(log.children).find(el => el.getBoundingClientRect().bottom > top);
+    const offset = anchor && anchor.getBoundingClientRect().top - top;
+    if (open) {
+      dialog.append(card);
+      dialog.showModal();
+    } else {
+      dialog.close();
+      dialog.after(card);
+    }
+    expand.textContent = open ? 'Reduzir ↙' : 'Ampliar ↗';
+    expand.setAttribute('aria-expanded', String(open));
+    if (anchor) log.scrollTop += anchor.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    else bottom();
+    expand.focus({preventScroll: true});
+  }
+  expand.onclick = () => toggleSize(!dialog.open);
+  dialog.oncancel = e => {
+    e.preventDefault();
+    if (!picker.hidden) showPicker(false);
+    else toggleSize(false);
+  };
+
+  function append(m, initial = false) {
     const mine = m.authorId === myId;
-    const follow = mine || nearBottom();
+    const follow = !initial && ((mine && !m.deleted) || nearBottom());
     const row = document.createElement('div');
     row.dataset.id = m.id;
     row.className = mine ? 'bubble mine' : 'bubble';
@@ -46,8 +87,28 @@ function initChat() {
       row.className = 'chat-notice';
       row.append(time);
     } else row.append(author, time);
+    if (m.deleted) {
+      const notice = document.createElement('div');
+      notice.className = 'deleted';
+      notice.textContent = 'Mensagem apagada';
+      row.append(notice);
+    } else if (mine && !m.isNotice) {
+      const remove = document.createElement('button');
+      remove.className = 'delete-message';
+      remove.title = 'Apagar mensagem';
+      remove.setAttribute('aria-label', remove.title);
+      remove.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
+      remove.onclick = async () => {
+        if (!confirm('Apagar esta mensagem para todos na sala? Essa ação não pode ser desfeita.')) return;
+        remove.disabled = true;
+        try { await invoke('DeleteMessage', m.id); }
+        catch { remove.disabled = false; }
+      };
+      row.append(remove);
+    }
     if (m.gif) {
       const image = new Image();
+      image.loading = 'lazy';
       image.alt = m.gif.startsWith('/api/stickers/') ? ':' + m.gif.split('/').pop() + ':' : 'GIF de ' + m.author;
       image.referrerPolicy = 'no-referrer';
       image.src = m.gif;
@@ -58,10 +119,18 @@ function initChat() {
       body.textContent = m.text;
       row.append(body);
     }
-    const next = Array.from(log.children).find(el => Number(el.dataset.id) >= m.id);
-    if (Number(next?.dataset.id) === m.id) return;
+    const next = Number(log.lastElementChild?.dataset.id) >= m.id
+      ? Array.from(log.children).find(el => Number(el.dataset.id) >= m.id) : null;
+    if (Number(next?.dataset.id) === m.id) {
+      if (m.deleted) {
+        next.replaceWith(row);
+        if (follow) bottom();
+      }
+      return;
+    }
     log.insertBefore(row, next || null);
-    if (log.childElementCount > 50) log.firstElementChild.remove();
+    if (log.childElementCount > historyLimit) log.firstElementChild.remove();
+    if (initial) return;
     if (follow) bottom();
     else more.hidden = false;
   }
@@ -69,7 +138,7 @@ function initChat() {
   function receive(code, message) {
     if (joining) {
       pending.push({code, message});
-      if (pending.length > 50) pending.shift();
+      if (pending.length > historyLimit) pending.shift();
     }
     else if (code === roomCode) append(message);
   }
@@ -84,7 +153,7 @@ function initChat() {
     }).catch(() => toast('Não foi possível carregar as figurinhas.', true));
     joining = false;
     log.replaceChildren();
-    messages.forEach(append);
+    messages.forEach(m => append(m, true));
     pending.forEach(({code, message}) => receive(code, message));
     pending = [];
     bottom();
@@ -93,6 +162,11 @@ function initChat() {
   function selectMedia(url, title) {
     selected = url;
     const image = preview.querySelector('img');
+    image.onerror = () => {
+      if (selected !== url) return;
+      resetDraft();
+      toast('Não foi possível carregar a imagem. Escolha outro arquivo ou link.', true);
+    };
     image.src = url;
     image.title = title;
     $('#gif-change span').textContent = url.startsWith('/api/stickers/') ? 'Trocar figurinha' : 'Trocar GIF';
@@ -110,6 +184,7 @@ function initChat() {
     const image = new Image();
     image.alt = title;
     image.loading = 'lazy';
+    image.referrerPolicy = 'no-referrer';
     image.src = url;
     button.append(image);
     if (stickerMode) {
@@ -128,7 +203,7 @@ function initChat() {
     grid.scrollTop = 0;
     status.textContent = '';
     const term = search.value.trim();
-    $('#gif-credit').hidden = stickerMode || !key;
+    credit.hidden = true;
     if (stickerMode) {
       for (const sticker of stickers) {
         if (sticker.name.includes(term.toLowerCase())) option(sticker.url, ':' + sticker.name + ':');
@@ -136,35 +211,50 @@ function initChat() {
       if (!grid.children.length) status.textContent = term ? 'Nenhuma figurinha encontrada.' : 'Crie a primeira figurinha para todas as salas.';
       return;
     }
-    if (!term || !key) {
-      const normalize = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-      for (const [name, title] of reactions) {
-        if (normalize(title).includes(normalize(term))) option('/gifs/' + name + '.gif', title);
-      }
-      if (!grid.children.length) status.textContent = 'Nenhuma reação encontrada.';
+    if (/^https?:\/\//i.test(term)) {
+      if (tenorGif.test(term)) option(term, 'GIF do Tenor');
+      else status.textContent = 'No Tenor, use “Copiar endereço da imagem” e cole o link que termina em .gif.';
       return;
     }
-    status.textContent = 'Buscando…';
+    if (!term) {
+      for (const [name, title] of reactions) option('/gifs/' + name + '.gif', title);
+    }
+    const useGiphy = Boolean(key);
+    const base = useGiphy ? 'https://api.giphy.com/v1/gifs/' : 'https://gifsnap.com/api/v1/gifs/';
+    credit.href = useGiphy ? 'https://giphy.com/' : 'https://gifsnap.com/';
+    credit.textContent = useGiphy ? 'Powered by GIPHY' : 'GIFs por GifSnap';
+    credit.hidden = false;
+    status.textContent = term ? 'Buscando…' : 'Carregando GIFs em alta…';
     timer = setTimeout(async () => {
       const {signal} = request = new AbortController();
-      const params = new URLSearchParams({api_key:key, q:term, limit:24, rating:'pg', lang:'pt'});
+      const params = new URLSearchParams({limit:24});
+      if (term) params.set('q', term.slice(0, 70));
+      if (useGiphy) {
+        params.set('api_key', key);
+        params.set('rating', 'pg');
+        params.set('lang', 'pt');
+      }
       try {
-        const res = await fetch('https://api.giphy.com/v1/gifs/search?' + params, {signal});
+        const res = await fetch(base + (term ? 'search?' : 'trending?') + params, {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), referrerPolicy: 'no-referrer'
+        });
         if (!res.ok) throw new Error();
         const {data} = await res.json();
         if (signal.aborted) return;
         for (const gif of data) {
-          const url = gif.images?.fixed_width?.url;
+          const url = useGiphy ? gif.images?.fixed_width?.url : gif.url;
+          if (!useGiphy && !/^https:\/\/media\.gifsnap\.com\/gifs\/[A-Za-z0-9_-]{1,240}\.(gif|webp)$/.test(url)) continue;
           if (url) option(url, gif.title || term);
         }
         status.textContent = grid.children.length ? '' : 'Nenhum GIF encontrado.';
       } catch {
-        if (!signal.aborted) status.textContent = 'Busca indisponível. Limpe o campo para ver as reações.';
+        if (!signal.aborted) status.textContent = 'Não foi possível buscar GIFs agora. Tente novamente.';
       }
     }, 350);
   }
 
   function showPicker(open, showStickers = false, token = '') {
+    if (open) people.open = false;
     stickerMode = showStickers;
     shortcut = token;
     picker.hidden = !open;
@@ -174,7 +264,7 @@ function initChat() {
     $('#tab-stickers').setAttribute('aria-pressed', String(stickerMode));
     $('#sticker-add').hidden = !stickerMode;
     $('#gif-change').setAttribute('aria-expanded', String(open));
-    search.placeholder = stickerMode ? 'Buscar figurinha' : key ? 'Buscar no GIPHY' : 'Filtrar as 6 reações';
+    search.placeholder = stickerMode ? 'Buscar figurinha' : 'Pesquisar GIFs';
     search.setAttribute('aria-label', search.placeholder);
     search.value = token.slice(1);
     clearTimeout(timer);
@@ -189,10 +279,15 @@ function initChat() {
     key = config.giphyKey;
     if (!key) return;
     if (stickerMode) return;
-    search.placeholder = 'Buscar no GIPHY';
     if (!picker.hidden) refresh();
   }).catch(() => {});
-  search.oninput = refresh;
+  search.oninput = () => refresh();
+  input.addEventListener('paste', e => {
+    const url = e.clipboardData?.getData('text/plain').trim();
+    if (!url || url.length > 500 || !tenorGif.test(url)) return;
+    e.preventDefault();
+    selectMedia(url, 'GIF do Tenor');
+  });
   toggle.onclick = () => showPicker(picker.hidden || stickerMode);
   stickerToggle.onclick = () => showPicker(picker.hidden || !stickerMode, true);
   $('#tab-gifs').onclick = () => showPicker(true);
@@ -243,7 +338,9 @@ function initChat() {
   };
 
   function clear() {
+    people.open = false;
     closeCreator();
+    if (dialog.open) toggleSize(false);
     stickers = [];
     joining = false;
     pending = [];

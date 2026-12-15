@@ -7,7 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -112,6 +112,10 @@
         </div>
         <p class="perm-hint" id="controls-hint" hidden>O host controla a reprodução.</p>
         <p class="perm-hint" id="volume-hint" hidden>No Spotify, ajuste o volume no dispositivo.</p>
+        <div id="vote-row" hidden>
+          <button class="btn" id="vote-skip">Votar para pular</button>
+          <span id="vote-count" aria-live="polite"></span>
+        </div>
       </div>
 
       <div class="card">
@@ -146,10 +150,21 @@
 
     <!-- Barra lateral -->
     <aside class="side">
+      <dialog id="chat-dialog" aria-label="Chat ampliado"></dialog>
       <section class="card chat" aria-label="Chat da sala">
-        <div class="card-head"><h2>Chat da sala</h2>
-          <button class="btn tiny" id="chat-new" hidden>Novas mensagens ↓</button>
+        <div class="card-head chat-head"><h2>Chat</h2>
+          <details id="participants">
+            <summary class="btn tiny">Participantes <span id="people-count">0</span></summary>
+            <div class="card people-panel">
+              <div class="card-head"><h2>Participantes</h2>
+                <button class="btn tiny" id="my-photo">Minha foto</button>
+              </div>
+              <ul id="people" class="list people"></ul>
+            </div>
+          </details>
+          <button class="btn tiny" id="chat-expand" aria-expanded="false">Ampliar ↗</button>
         </div>
+        <button class="btn tiny" id="chat-new" hidden>Novas mensagens ↓</button>
         <div id="chat-log" role="log" aria-label="Mensagens" tabindex="0"></div>
         <div id="gif-picker" hidden>
           <div class="media-tabs">
@@ -157,13 +172,13 @@
             <button class="btn tiny" id="tab-stickers">Figurinhas</button>
             <button class="btn tiny primary" id="sticker-add" hidden>+ Criar</button>
           </div>
-          <input id="gif-search" placeholder="Filtrar as 6 reações" aria-label="Buscar GIFs" maxlength="70" autocomplete="off">
+          <input id="gif-search" placeholder="Pesquisar GIFs" aria-label="Pesquisar GIFs" maxlength="500" autocomplete="off">
           <div id="gif-grid"></div>
           <div id="gif-status" role="status"></div>
           <a id="gif-credit" href="https://giphy.com/" target="_blank" rel="noopener noreferrer" hidden>Powered by GIPHY</a>
         </div>
         <div id="gif-preview" hidden>
-          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker"><img alt=""><span>Trocar GIF</span></button>
+          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker"><img alt="" referrerpolicy="no-referrer"><span>Trocar GIF</span></button>
           <button type="button" id="gif-remove" class="btn danger-outline">Remover</button>
         </div>
         <form id="chat-form">
@@ -177,35 +192,38 @@
           </button>
         </form>
       </section>
-      <div class="card">
-        <div class="card-head">
-          <h2>Participantes</h2>
-          <span class="count" id="people-count">0</span>
-        </div>
-        <ul id="people" class="list people"></ul>
-      </div>
-
       <div class="card" id="host-panel" hidden>
         <div class="card-head"><h2>👑 Painel do host</h2></div>
+        <label class="toggle"><input type="checkbox" id="voting-enabled"> Permitir votação para pular músicas</label>
+        <p class="muted small">A música muda quando mais da metade da sala votar.</p>
         <p class="muted">Permissões padrão para quem entrar:</p>
         <div id="default-perms" class="perm-grid"></div>
         <p class="muted small">Para ajustar uma pessoa específica, use os interruptores na lista de participantes.</p>
       </div>
 
-      <div class="card legend">
-        <div class="card-head"><h2>Legenda</h2></div>
-        <ul class="legend-list">
-          <li><b>➕ Adicionar</b> · pode colocar músicas na fila</li>
-          <li><b>🗑 Remover</b> · pode tirar músicas dos outros e reordenar</li>
-          <li><b>⏯ Controlar</b> · tocar, pausar e avançar no tempo</li>
-          <li><b>⏭ Pular</b> · pular e escolher a próxima</li>
-          <li><b>📃 Playlist</b> · importar uma playlist inteira de uma vez</li>
-        </ul>
-      </div>
     </aside>
   </div>
 </section>
 
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+  <form id="photo-form">
+    <div class="card-head">
+      <h2 id="photo-title"></h2>
+      <button type="button" id="photo-close" class="btn icon sm" aria-label="Fechar">✕</button>
+    </div>
+    <div id="photo-preview"></div>
+    <div id="photo-editor">
+      <p class="muted small">Visível para quem está nesta sala. A foto é removida quando você sai.</p>
+      <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+      <button type="button" class="btn" id="photo-choose">Escolher foto</button>
+      <p id="photo-error" role="alert" class="error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger-outline" id="photo-remove">Remover</button>
+        <button class="btn primary" id="photo-save">Salvar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
 <dialog id="rename-dialog" aria-labelledby="rename-heading">
   <form id="rename-form">
     <h2 id="rename-heading">Mudar apelido</h2>
@@ -246,7 +264,8 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js"></script>
-<script src="chat.js"></script>
-<script src="app.js?v=9"></script>
+<script src="chat.js?v=11"></script>
+<script src="photos.js"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

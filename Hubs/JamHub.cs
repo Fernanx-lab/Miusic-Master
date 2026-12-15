@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using ImageMagick;
 using MiusicMaster.Models;
 using MiusicMaster.Services;
 
@@ -58,6 +59,12 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task SendMessage(string text, string? gif)
     {
         var (code, message) = rooms.SendMessage(Context.ConnectionId, text, gif);
+        await Clients.Group(code).SendAsync("ChatMessage", code, message);
+    }
+
+    public async Task DeleteMessage(long id)
+    {
+        var (code, message) = rooms.DeleteMessage(Context.ConnectionId, id);
         await Clients.Group(code).SendAsync("ChatMessage", code, message);
     }
 
@@ -127,6 +134,10 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task Skip() => await Broadcast(rooms.Skip(Context.ConnectionId));
 
+    public async Task VoteSkip(string trackId) => await Broadcast(rooms.VoteSkip(Context.ConnectionId, trackId));
+
+    public async Task SetVoting(bool enabled) => await Broadcast(rooms.SetVoting(Context.ConnectionId, enabled));
+
     public async Task PlayTrack(string trackId) => await Broadcast(rooms.PlayTrack(Context.ConnectionId, trackId));
 
     public async Task TrackEnded(string trackId)
@@ -173,6 +184,44 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         await Clients.Group(room.Code).SendAsync("Notice", $"{newHost?.Name} agora é o host.");
         await Broadcast(room);
     }
+
+    // Partes pequenas respeitam o limite de 8 KB de cada mensagem SignalR.
+    public async Task SetPhoto(string participantId, IAsyncEnumerable<byte[]> chunks)
+    {
+        const int maxBytes = 48 * 1024;
+        using var data = new MemoryStream();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Context.ConnectionAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        await foreach (var chunk in chunks.WithCancellation(timeout.Token))
+        {
+            if (chunk is not { Length: > 0 } || data.Length + chunk.Length > maxBytes)
+                throw new HubException("A foto precisa ter até 48 KB.");
+            data.Write(chunk);
+        }
+
+        var bytes = data.ToArray();
+        if (bytes is not [0xff, 0xd8, 0xff, ..]) throw new HubException("Foto inválida.");
+        try
+        {
+            using var image = new MagickImage();
+            image.Ping(bytes, new MagickReadSettings { Format = MagickFormat.Jpeg });
+            if (image.Width != image.Height || image.Width is 0 or > 320)
+                throw new HubException("A foto deve ser quadrada e ter até 320 pixels.");
+            image.Read(bytes, MagickFormat.Jpeg);
+            image.Strip();
+            image.Quality = 80;
+            bytes = image.ToByteArray(MagickFormat.Jpeg);
+            if (bytes.Length > maxBytes) throw new HubException("Escolha uma foto mais simples.");
+        }
+        catch (MagickException)
+        {
+            throw new HubException("Não foi possível abrir a foto.");
+        }
+        await Broadcast(rooms.SetPhoto(Context.ConnectionId, participantId, new(Guid.NewGuid(), bytes)));
+    }
+
+    public async Task RemovePhoto(string participantId) =>
+        await Broadcast(rooms.SetPhoto(Context.ConnectionId, participantId, null));
 
     public async Task Rename(string name)
     {
