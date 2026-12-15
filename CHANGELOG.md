@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## Em desenvolvimento
+
+- Cada participante pode minimizar o vídeo do YouTube sem interromper a música. O navegador lembra a escolha.
+- O botão **Instalar no PC** abre a instalação da PWA ou mostra as instruções para o navegador.
+
 ## 15/12/2026 · Fotos, votação para pular e mais recursos no chat (PR #2, João Daniel)
 
 Commits `2e288ab`, `98b477d` · merge `ac9329e`

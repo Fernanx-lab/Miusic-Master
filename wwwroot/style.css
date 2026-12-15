@@ -131,6 +131,14 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .count { background: var(--card-2); color: var(--muted); font-size: 12px; padding: 2px 8px; border-radius: 999px; }
 
 /* now playing */
+.landing .install-app { margin-top: 16px; font-size: 14px; }
+.install-app { color: #cfc4ff; }
+#install-help { line-height: 1.5; }
+#install-help h2 { color: var(--text); }
+#install-help .dialog-actions { margin-top: 20px; }
+.np-meta { min-width: 0; overflow-wrap: anywhere; }
+.player-options { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#compact-player { color: #d0c5ff; min-height: 32px; }
 .np-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
 .np-label { font-size: 11px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
 .np-title { font-size: 18px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
@@ -141,8 +149,20 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .badge.spotify { background: rgba(29,185,84,.15); color: #4ade80; }
 
 .player-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #000; }
-.player.yt { aspect-ratio: 16 / 9; }
-.player.yt iframe, .player.yt > div { width: 100%; height: 100%; }
+.player.yt { aspect-ratio: 16 / 9; min-height: 200px; }
+.player.yt iframe, .player.yt > div { display: block; width: 100%; height: 100%; min-height: 200px; }
+.player-layout.compact:has(#yt-wrap:not([hidden])) .player-wrap { width: min(100%, 240px); margin-inline: auto; }
+.compact .player.yt { height: 200px; aspect-ratio: auto; }
+@container (min-width: 510px) {
+  .player-layout.compact:has(#yt-wrap:not([hidden])) { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: center; gap: 20px; }
+  .compact:has(#yt-wrap:not([hidden])) .player-wrap { grid-area: 1 / 1; }
+  .compact:has(#yt-wrap:not([hidden])) .np-head { grid-column: 2; flex-direction: column; margin: 0; }
+  .compact:has(#yt-wrap:not([hidden])) .player-options { flex-direction: row; flex-wrap: wrap; align-items: center; }
+}
+@container (max-width: 400px) {
+  .np-head { flex-direction: column; }
+  .player-options { flex-direction: row; flex-wrap: wrap; align-items: center; }
+}
 .player.sp { min-height: 152px; background: var(--bg-2); }
 .player.sp iframe { width: 100%; border: 0; display: block; }
 .player.empty { aspect-ratio: 16 / 6; display: grid; place-items: center; align-content: center; color: var(--muted); background: var(--bg-2); }
