@@ -14,6 +14,10 @@ dotnet run
 
 Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`).
 
+## Instalar no PC
+
+Abra a página no Chrome ou Edge e clique em **Instalar no PC**. Para que o navegador ofereça a instalação da PWA, use HTTPS na rede ou localhost no próprio servidor. Em HTTP na rede, o botão mostra como instalar pelo menu do navegador quando disponível. A reprodução e as salas precisam de conexão com o servidor.
+
 ## Subindo na rede (Docker)
 
 A jam da rede roda em Docker no PC `dev-fernando-pe`, na porta 8080. Endereço para divulgar: **http://dev-fernando-pe:8080**. Abra sempre pelo nome do PC, não pelo IP (veja [Limitações conhecidas](#limitações-conhecidas)).
@@ -107,6 +111,10 @@ YOUTUBE_API_KEY=sua-chave
 ```
 
 A cota grátis é de 10.000 unidades por dia: cada busca nova gasta ~101 (dá umas 90 buscas por dia; buscas repetidas vêm do cache por 12 h) e cada 50 músicas de playlist gastam 1. O limite diário de buscas fica em `YouTube:BuscasPorDia` (padrão 90). Sem a chave, a jam funciona como antes, só com links.
+
+### Vídeo compacto
+
+Durante uma faixa do YouTube, clique em **Minimizar vídeo** ou **Ampliar vídeo**. O vídeo continua tocando e a preferência fica salva só no navegador de quem fez a alteração.
 
 ### Volume individual
 

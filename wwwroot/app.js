@@ -106,6 +106,7 @@ async function goToPreferredAddress() {
     const cfg = await loadConfig();
     preferredUrl = (cfg.urlPreferida || '').replace(/\/+$/, '');
     if (!preferredUrl || new URL(preferredUrl).host === location.host) return;
+    if (location.protocol === 'https:' && new URL(preferredUrl).protocol !== 'https:') return;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 2500);
     await fetch(preferredUrl + '/api/config', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
@@ -278,6 +279,18 @@ function leaveToLanding(msg) {
 
 // ---------------------------------------------------------------- sala: eventos de UI
 function initRoom() {
+  const compact = $('#compact-player');
+  function setCompact(enabled) {
+    $('.player-layout').classList.toggle('compact', enabled);
+    compact.setAttribute('aria-pressed', String(enabled));
+    compact.textContent = enabled ? 'Ampliar vídeo' : 'Minimizar vídeo';
+  }
+  setCompact(localStorage.getItem('jam.compact') === '1');
+  compact.onclick = () => {
+    const enabled = compact.getAttribute('aria-pressed') !== 'true';
+    setCompact(enabled);
+    localStorage.setItem('jam.compact', enabled ? '1' : '0');
+  };
   const rename = $('#rename-dialog'), nickname = $('#new-name');
   const save = $('#rename-save'), cancel = $('#rename-cancel'), error = $('#rename-error');
   $('#btn-rename').onclick = () => {
@@ -500,6 +513,7 @@ function render() {
 
   // tocando agora
   const cur = s.current;
+  $('#compact-player').hidden = !cur || cur.provider === 'spotify';
   $('#np-title').textContent = cur ? cur.title : 'Nada tocando';
   $('#np-sub').textContent = cur
     ? `${cur.author ? cur.author + ' · ' : ''}adicionado por ${cur.addedByName}`
