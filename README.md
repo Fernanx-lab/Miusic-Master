@@ -57,7 +57,7 @@ Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair
 
 ### Volume individual
 
-Abaixo do player, cada pessoa tem o próprio controle de volume e um botão de mudo. Eles mudam só o player daquela pessoa: não mexem no volume do PC nem no dos outros. O valor fica salvo no navegador. Funciona nas faixas do YouTube e do YouTube Music; nas do Spotify o controle fica desativado (veja as limitações).
+Abaixo do player, cada pessoa pode ajustar o volume de 0 a 100% ou silenciar o próprio áudio. O valor fica salvo no navegador. O controle funciona no YouTube e YouTube Music. No Spotify, ele fica oculto e o ajuste é feito no dispositivo.
 
 ### Proteções contra abuso
 

@@ -779,12 +779,12 @@ const volume = {
     const slider = $('#volume');
     slider.value = this.level;
     slider.addEventListener('input', () => {
-      this.level = Number(slider.value);
-      if (this.level > 0) this.muted = false;
+      this.muted = slider.valueAsNumber === 0;
+      if (!this.muted) this.level = slider.valueAsNumber;
       this.save();
     });
     $('#btn-mute').addEventListener('click', () => {
-      this.muted = !this.muted;
+      this.muted = this.effective() > 0;
       if (!this.muted && this.level === 0) this.level = 50;
       this.save();
     });
@@ -812,13 +812,16 @@ const volume = {
 
   render() {
     const v = this.effective();
-    $('#volume').value = v;
+    if ($('#volume').valueAsNumber !== v) $('#volume').value = v;
+    $('#volume').setAttribute('aria-valuetext', `${v}%`);
     $('#volume-val').textContent = `${v}%`;
-    $('#btn-mute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
-    $('#btn-mute').title = this.muted ? 'Voltar o som (só para você)' : 'Silenciar só para você';
+    $('#volume-waves').setAttribute('d', v === 0 ? 'M16 9l6 6m0-6-6 6' :
+      v < 50 ? 'M16 9q3 3 0 6' : 'M16 9q3 3 0 6 M19 6q6 6 0 12');
+    const label = v === 0 ? 'Ativar som' : 'Silenciar';
+    $('#btn-mute').title = label;
+    $('#btn-mute').setAttribute('aria-label', label);
     const spotify = player.kind === 'sp';
-    $('#volume').disabled = spotify;
-    $('#btn-mute').disabled = spotify;
+    $('#volume-controls').hidden = spotify;
     $('#volume-hint').hidden = !spotify;
   },
 };
