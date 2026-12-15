@@ -4,13 +4,45 @@ Jam musical em tempo real: crie uma sala, convide por link ou código e montem a
 
 Feito em **C# / ASP.NET Core 10** com **SignalR** (tempo real) e front-end em HTML/CSS/JS puro.
 
-## Rodando
+O que mudou em cada atualização está no [CHANGELOG](CHANGELOG.md).
+
+## Rodando para desenvolver
 
 ```bash
 dotnet run
 ```
 
 Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`).
+
+## Subindo na rede (Docker)
+
+A jam da rede roda em Docker no PC `dev-fernando-pe`, na porta 8080. Endereço para divulgar: **http://dev-fernando-pe:8080**. Abra sempre pelo nome do PC, não pelo IP (veja [Limitações conhecidas](#limitações-conhecidas)).
+
+Subir ou atualizar, na pasta do projeto:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+- Atualizar recria o contêiner e **encerra as salas abertas**. Quem estiver com a jam aberta vê a página recarregar sozinha quando a conexão voltar.
+- As figurinhas ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
+- O contêiner volta sozinho depois de reiniciar o PC, desde que o Docker Desktop abra junto com o Windows.
+- Se outro PC não conseguir abrir, libere a porta no firewall do Windows (PowerShell como administrador):
+  `New-NetFirewallRule -DisplayName "MiusicMaster 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any`
+
+### Arquivo `.env`
+
+Segredos e ajustes do servidor ficam no arquivo `.env`, na pasta do projeto. Ele não vai para o Git nem para a imagem Docker. Todas as variáveis são opcionais:
+
+| Variável | Para que serve |
+|---|---|
+| `YOUTUBE_API_KEY` | Chave da YouTube Data API v3: liga a busca por nome e a importação de playlist. |
+| `GIPHY_PUBLIC_KEY` | Chave pública do GIPHY para a busca de GIFs do chat. Sem ela, a busca usa o GifSnap. |
+| `URL_PREFERIDA` | Endereço para onde vai quem abre pelo IP. Padrão: `http://dev-fernando-pe:8080`. |
+| `PORT` | Porta publicada pelo Docker. Padrão: `8080`. |
+
+Depois de mudar o `.env`, rode `docker compose up -d` de novo.
 
 ## Chat da sala
 
@@ -34,7 +66,7 @@ Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado aut
 
 1. **Criar nova sala** → digite seu apelido e clique nesse botão para ser o **host**. Para entrar em uma sala existente, informe o apelido e o código de seis caracteres e clique em **Entrar na sala**.
 2. **Convidar** → botão "Copiar link" (`/?room=CÓDIGO`) ou "Copiar código".
-3. **Adicionar música** → cole um link no campo. Aceita:
+3. **Adicionar música** → digite o nome da música e escolha nos resultados (veja [Busca por nome](#busca-por-nome-e-importação-de-playlist-youtube)) ou cole um link no campo. Aceita:
    - `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`
    - `music.youtube.com/watch?v=…`
    - `open.spotify.com/track|album|playlist|episode/…` e `spotify:track:…`
@@ -94,13 +126,23 @@ O player do host é a fonte da verdade: ele avisa o fim da faixa e envia a posi�
 ## Estrutura
 
 ```
-Program.cs                 – configuração, SignalR, arquivos estáticos
-Hubs/JamHub.cs             – métodos chamados pelo cliente e eventos enviados
-Services/RoomManager.cs    – salas em memória + todas as regras de permissão
-Services/MusicLinkParser.cs– reconhece links YouTube / YT Music / Spotify
-Services/MetadataService.cs– título/thumbnail via oEmbed (sem chave de API)
-Models/Models.cs           – Room, Participant, Track, Permissions, DTOs
-wwwroot/                   – index.html, style.css, app.js (players e UI)
+Program.cs                      – configuração, limites, SignalR, arquivos estáticos e rotas /api
+Hubs/JamHub.cs                  – métodos chamados pelo cliente e eventos enviados
+Models/Models.cs                – Room, Participant, Track, Permissions, ChatMessage, DTOs
+Services/RoomManager.cs         – salas em memória, fila, chat, votação e regras de permissão
+Services/HubRateLimitFilter.cs  – limite de chamadas por conexão e de conexões por IP
+Services/MusicLinkParser.cs     – reconhece links e playlists do YouTube / YT Music / Spotify
+Services/MetadataService.cs     – título/thumbnail via oEmbed (sem chave de API)
+Services/YouTubeDataService.cs  – busca por nome e leitura de playlists (YouTube Data API)
+Services/StickerStore.cs        – figurinhas no SQLite (data/stickers.db)
+Services/StickerEndpoints.cs    – rotas /api/stickers (listar, ler, criar)
+wwwroot/index.html, style.css   – página e visual
+wwwroot/app.js                  – conexão, sala, fila, players, volume, busca e votação para pular
+wwwroot/chat.js                 – chat, GIFs e apagar mensagens
+wwwroot/stickers.js             – galeria e criação de figurinhas
+wwwroot/sticker-resize.js       – redução de imagens/animações no navegador (usa vendor/gifenc)
+wwwroot/photos.js               – foto de perfil temporária
+wwwroot/gifs/                   – as seis reações prontas do chat
 ```
 
 ## Limitações conhecidas
