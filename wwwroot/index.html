@@ -11,7 +11,7 @@
   <script src="install.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -52,6 +52,9 @@
   </div>
   <p class="hint">YouTube <span>·</span> YouTube Music <span>·</span> Spotify</p>
   <button class="btn install-app" hidden>Instalar no PC</button>
+  <div class="app-version" aria-live="polite" hidden>
+    <span></span><button type="button" class="btn tiny" disabled>Atualizar</button>
+  </div>
 </section>
 
 <!-- ===== Sala ===== -->
@@ -65,6 +68,9 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <div class="app-version" aria-live="polite" hidden>
+        <span></span><button type="button" class="btn tiny" disabled>Atualizar</button>
+      </div>
       <button class="btn install-app" hidden>Instalar no PC</button>
       <button id="btn-rename" class="btn">Mudar apelido</button>
       <button id="btn-copy-link" class="btn">🔗 Copiar link</button>
@@ -286,6 +292,6 @@
 <script src="stickers.js"></script>
 <script src="chat.js?v=11"></script>
 <script src="photos.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

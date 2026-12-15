@@ -133,6 +133,14 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 /* now playing */
 .landing .install-app { margin-top: 16px; font-size: 14px; }
 .install-app { color: #cfc4ff; }
+.app-version {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
+  font-variant-numeric: tabular-nums; color: #abb3c7;
+}
+.landing .app-version { margin-top: 14px; }
+.app-version .btn:disabled { opacity: .7; background: transparent; }
+.app-version .btn:enabled { background: #694adc; border-color: #947aff; color: white; }
+.app-version .btn:enabled:hover { background: #7959eb; }
 #install-help { line-height: 1.5; }
 #install-help h2 { color: var(--text); }
 #install-help .dialog-actions { margin-top: 20px; }

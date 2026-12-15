@@ -29,7 +29,9 @@ git pull
 docker compose up -d --build
 ```
 
-- Atualizar recria o contêiner e **encerra as salas abertas**. Quem estiver com a jam aberta vê a página recarregar sozinha quando a conexão voltar.
+- Recriar o contêiner **encerra as salas abertas**. A atualização da interface é opcional enquanto a aba estiver aberta. Todos usam o mesmo servidor.
+- Antes de publicar uma nova versão, incremente o número em `wwwroot/version.json` (por exemplo, de `1.0.0` para `1.0.1`) e reconstrua a imagem. Reiniciar a mesma versão mantém o botão desativado.
+- A entrada e a sala exibem a versão da aba. A jam verifica se há uma versão maior a cada minuto com a página visível, ao voltar à aba e ao reconectar. Clique em **Atualizar** para recarregar ou continue usando a interface atual. Reabrir ou recarregar a página também carrega a versão publicada.
 - As figurinhas ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
 - O contêiner volta sozinho depois de reiniciar o PC, desde que o Docker Desktop abra junto com o Windows.
 - Se outro PC não conseguir abrir, libere a porta no firewall do Windows (PowerShell como administrador):

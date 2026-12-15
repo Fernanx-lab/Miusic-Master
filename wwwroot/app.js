@@ -136,26 +136,53 @@ function showIpBanner() {
 goToPreferredAddress();
 
 // ---------------------------------------------------------------- atualização
-// Quando o servidor é atualizado, a conexão cai e volta. Se o app.js mudou,
-// recarrega a página para ninguém ficar com a versão antiga aberta.
-const APP_JS = document.querySelector('script[src^="app.js"]')?.getAttribute('src') || 'app.js';
-let appVersion = null;
-async function fetchAppVersion() {
-  try {
-    const r = await fetch(APP_JS, { method: 'HEAD', cache: 'no-store' });
-    return r.ok ? (r.headers.get('ETag') || r.headers.get('Last-Modified')) : null;
-  } catch { return null; }
-}
-fetchAppVersion().then((v) => { appVersion = v; });
+// A versão exibida é a que a aba carregou, mesmo após reconectar ao servidor.
+let loadedVersion;
+let checkingVersion = false;
+const versionViews = document.querySelectorAll('.app-version');
 
-async function reloadIfUpdated() {
-  if (!appVersion) return false;
-  const v = await fetchAppVersion();
-  if (!v || v === appVersion) return false;
-  toast('A jam foi atualizada. Recarregando…');
-  setTimeout(() => location.reload(), 800);
-  return true;
+function isNewerVersion(candidate, current) {
+  const parts = current.split('.').map(Number);
+  for (const [i, value] of candidate.split('.').map(Number).entries()) {
+    if (value !== parts[i]) return value > parts[i];
+  }
+  return false;
 }
+
+async function checkForUpdate() {
+  if (checkingVersion) return;
+  checkingVersion = true;
+  try {
+    const response = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return;
+    const { version } = await response.json();
+    if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) return;
+    loadedVersion ??= version;
+    const newer = isNewerVersion(version, loadedVersion);
+    for (const view of versionViews) {
+      const button = view.querySelector('button');
+      view.querySelector('span').textContent = 'v' + loadedVersion;
+      button.disabled = !newer;
+      button.textContent = newer ? 'Atualizar para v' + version : 'Atualizar';
+      view.hidden = false;
+    }
+  } catch {
+    // O contêiner pode estar sendo substituído. Tentar novamente na próxima consulta.
+  } finally {
+    checkingVersion = false;
+  }
+}
+
+for (const view of versionViews) {
+  view.querySelector('button').onclick = () => {
+    if (roomCode && !confirm('Atualizar vai recarregar esta página e você precisará entrar na sala de novo. Continuar?')) return;
+    location.reload();
+  };
+}
+checkForUpdate();
+setInterval(() => { if (!document.hidden) checkForUpdate(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+window.addEventListener('online', checkForUpdate);
 
 // ---------------------------------------------------------------- conexão
 function initConnection() {
@@ -174,7 +201,7 @@ function initConnection() {
 
   conn.onreconnecting(() => toast('Conexão instável, reconectando…'));
   conn.onreconnected(async () => {
-    if (await reloadIfUpdated()) return;
+    checkForUpdate();
     // O servidor nos removeu da sala quando a conexão caiu: entramos de novo.
     if (!roomCode) return;
     try {
@@ -186,11 +213,14 @@ function initConnection() {
       photos.restore();
       toast('Reconectado.');
     } catch (err) {
-      leaveToLanding(userMessage(err, 'Não foi possível voltar à sala. Tente entrar novamente.'));
+      const reason = userMessage(err, 'Não foi possível voltar à sala. Tente entrar novamente.');
+      leaveToLanding(reason.startsWith('Sala não encontrada')
+        ? 'A sala foi encerrada. Crie outra ou peça o novo código ao anfitrião.'
+        : reason);
     }
   });
-  conn.onclose(async () => {
-    if (await reloadIfUpdated()) return;
+  conn.onclose(() => {
+    checkForUpdate();
     if (roomCode && conn.state === 'Disconnected') {
       leaveToLanding('A conexão com a sala foi perdida. Tente entrar novamente.');
     }

@@ -8,6 +8,7 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ## Em desenvolvimento
 
+- A versão aparece na entrada e na sala. O botão **Atualizar** fica ativo quando há uma versão mais recente e substitui o recarregamento automático.
 - Cada participante pode minimizar o vídeo do YouTube sem interromper a música. O navegador lembra a escolha.
 - O botão **Instalar no PC** abre a instalação da PWA ou mostra as instruções para o navegador.
 
