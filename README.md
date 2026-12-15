@@ -37,6 +37,10 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 - Qualquer um pode remover a própria música da fila.
 - Se o host sai, o participante mais antigo vira host automaticamente.
 
+### Volume individual
+
+Abaixo do player, cada pessoa tem o próprio controle de volume e um botão de mudo. Eles mudam só o player daquela pessoa: não mexem no volume do PC nem no dos outros. O valor fica salvo no navegador. Funciona nas faixas do YouTube e do YouTube Music; nas do Spotify o controle fica desativado (veja as limitações).
+
 ### Sincronização
 
 O player do host é a fonte da verdade: ele avisa o fim da faixa e envia a posição a cada 4 s. Os demais corrigem o próprio player se a diferença passar de ~2,5 s.

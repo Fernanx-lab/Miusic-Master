@@ -464,6 +464,7 @@ const player = {
   unload() {
     this.loadedTrackId = null;
     this.kind = null;
+    volume.render();
     $('#yt-wrap').hidden = true;
     $('#sp-wrap').hidden = true;
     $('#player-empty').hidden = false;
@@ -479,6 +480,7 @@ const player = {
     $('#yt-wrap').hidden = isSpotify;
     $('#sp-wrap').hidden = !isSpotify;
     this.kind = isSpotify ? 'sp' : 'yt';
+    volume.render();
     this.suppress(2500);
     if (isSpotify) {
       try { this.yt?.stopVideo(); } catch { /* ignora */ }
@@ -540,6 +542,7 @@ const player = {
         events: {
           onReady: () => {
             this.ytReady = true;
+            volume.apply();
             this.suppress(2500);
             if (playing) this.yt.playVideo();
           },
@@ -553,6 +556,7 @@ const player = {
       return;
     }
     this.yt.loadVideoById({ videoId: track.externalId, startSeconds: start });
+    volume.apply();
     if (!playing) setTimeout(() => this.yt.pauseVideo(), 600);
   },
 
@@ -627,6 +631,64 @@ const player = {
   },
 };
 
+// ---------------------------------------------------------------- volume individual
+// Cada pessoa ajusta o volume do próprio player; nada vai para o servidor
+// e o volume do PC não muda. Fica salvo neste navegador.
+const volume = {
+  level: (() => {
+    const v = parseInt(localStorage.getItem('jam.volume') ?? '', 10);
+    return Number.isFinite(v) ? Math.min(100, Math.max(0, v)) : 80;
+  })(),
+  muted: localStorage.getItem('jam.muted') === '1',
+
+  init() {
+    const slider = $('#volume');
+    slider.value = this.level;
+    slider.addEventListener('input', () => {
+      this.level = Number(slider.value);
+      if (this.level > 0) this.muted = false;
+      this.save();
+    });
+    $('#btn-mute').addEventListener('click', () => {
+      this.muted = !this.muted;
+      if (!this.muted && this.level === 0) this.level = 50;
+      this.save();
+    });
+    this.render();
+  },
+
+  save() {
+    localStorage.setItem('jam.volume', String(this.level));
+    localStorage.setItem('jam.muted', this.muted ? '1' : '0');
+    this.apply();
+  },
+
+  effective() { return this.muted ? 0 : this.level; },
+
+  /** Aplica no player do YouTube (o embed do Spotify não tem API de volume). */
+  apply() {
+    this.render();
+    const yt = player.yt;
+    if (!player.ytReady || !yt?.setVolume) return;
+    try {
+      yt.setVolume(this.level);
+      if (this.muted || this.level === 0) yt.mute(); else yt.unMute();
+    } catch { /* player ainda carregando */ }
+  },
+
+  render() {
+    const v = this.effective();
+    $('#volume').value = v;
+    $('#volume-val').textContent = `${v}%`;
+    $('#btn-mute').textContent = v === 0 ? '🔇' : v < 50 ? '🔉' : '🔊';
+    $('#btn-mute').title = this.muted ? 'Voltar o som (só para você)' : 'Silenciar só para você';
+    const spotify = player.kind === 'sp';
+    $('#volume').disabled = spotify;
+    $('#btn-mute').disabled = spotify;
+    $('#volume-hint').hidden = !spotify;
+  },
+};
+
 // APIs externas
 window.onYouTubeIframeAPIReady = () => {
   player.ytApiReady = true;
@@ -693,3 +755,4 @@ setInterval(() => {
 // ---------------------------------------------------------------- boot
 initLanding();
 initRoom();
+volume.init();
