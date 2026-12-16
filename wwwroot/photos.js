@@ -17,7 +17,7 @@ function initPhotos() {
   async function load(id) {
     cache.set(id, null);
     try {
-      const res = await fetch('/api/rooms/' + roomCode + '/photos/' + id);
+      const res = await fetch('/api/photos/' + id, { headers: { 'X-Media-Token': mediaToken } });
       if (!res.ok) throw new Error();
       const blob = await res.blob();
       if (!cache.has(id)) return;

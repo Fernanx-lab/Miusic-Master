@@ -14,8 +14,8 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         await HandleLeave();
         var (room, me) = rooms.CreateRoom(Context.ConnectionId, name);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
-        logger.LogInformation("Sala {Code} criada por {Name}", room.Code, me.Name);
-        lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray());
+        logger.LogInformation("Sala criada");
+        lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
     }
 
     public async Task<JoinResult> JoinRoom(string code, string name)
@@ -26,7 +26,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("Notice", $"{me.Name} entrou na sala.");
         await Broadcast(room);
-        lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray());
+        lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
     }
 
     public async Task LeaveRoom()
@@ -110,7 +110,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
         var (room, added, stopped) = rooms.AddTracks(Context.ConnectionId, tracks);
         if (added > 0) await Broadcast(room);
-        logger.LogInformation("Playlist {Playlist} importada na sala {Code}: {Added} de {Total}", playlistId, room.Code, added, items.Count);
+        logger.LogInformation("Playlist {Playlist} importada: {Added} de {Total}", playlistId, added, items.Count);
         return new ImportResult(added, items.Count, stopped);
     }
 

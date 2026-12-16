@@ -56,6 +56,7 @@ public class Permissions
 
 public class Participant
 {
+    public Guid MediaToken { get; } = Guid.NewGuid();
     public ParticipantPhoto? Photo { get; set; }
     public DateTimeOffset LastMessageAt { get; set; }
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
@@ -126,6 +127,10 @@ public class Room
         DefaultPermissions.Clone(), VotingEnabled, SkipVotes.ToArray(), VotesNeeded);
 }
 
+// Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
+public record RoomPreview(int Count, TrackPreview? Track);
+public record TrackPreview(string Title, string? Author, string? Thumbnail, bool Playing);
+
 public record ParticipantPhoto(Guid Id, byte[] Bytes);
 public record ParticipantDto(string Id, string Name, bool IsHost, Permissions Permissions, DateTimeOffset JoinedAt, Guid? PhotoId);
 
@@ -142,7 +147,7 @@ public record RoomState(
 
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
     bool IsNotice = false, bool Deleted = false);
-public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages);
+public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages, Guid MediaToken);
 
 /// <summary>Resultado da importação de playlist: quantas entraram, quantas a playlist tinha e por que parou.</summary>
 public record ImportResult(int Added, int Total, string? StoppedBecause);

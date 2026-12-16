@@ -23,7 +23,6 @@ builder.WebHost.ConfigureKestrel(k =>
 // Os valores ficam em "Seguranca" no appsettings.json (no Docker, veja o docker-compose.yml).
 var seguranca = builder.Configuration.GetSection("Seguranca");
 var reqPorMinuto = seguranca.GetValue("RequisicoesPorMinutoPorIp", 600);
-var salasPorMinuto = seguranca.GetValue("ConsultasDeSalaPorMinutoPorIp", 60);
 
 builder.Services.AddRateLimiter(o =>
 {
@@ -42,15 +41,6 @@ builder.Services.AddRateLimiter(o =>
             PermitLimit = reqPorMinuto,
             Window = TimeSpan.FromMinutes(1),
             SegmentsPerWindow = 6,
-            QueueLimit = 0
-        }));
-
-    // Consulta de código de sala: limite menor para ninguém ficar chutando códigos.
-    o.AddPolicy("rooms", ctx =>
-        RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx), _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = salasPorMinuto,
-            Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
         }));
 });
@@ -92,6 +82,12 @@ app.Use(async (ctx, next) =>
     var h = ctx.Response.Headers;
     h.XContentTypeOptions = "nosniff";
     h.XFrameOptions = "DENY";
+    if ((ctx.Request.Path == "/" || ctx.Request.Path == "/index.html") && ctx.Request.Query.ContainsKey("room"))
+    {
+        h["Referrer-Policy"] = "no-referrer";
+        ctx.Response.Redirect("/");
+        return;
+    }
     h["Referrer-Policy"] = "strict-origin-when-cross-origin";
     await next();
 });
@@ -110,9 +106,9 @@ app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
 app.MapStickers();
-app.MapGet("/api/rooms/{code}/photos/{id:guid}", (string code, Guid id, RoomManager rooms, HttpResponse response) =>
+app.MapGet("/api/photos/{id:guid}", (Guid id, RoomManager rooms, HttpRequest request, HttpResponse response) =>
 {
-    var room = rooms.Get(code);
+    var room = rooms.MediaRoom(request);
     if (room is null) return Results.NotFound();
     ParticipantPhoto? photo;
     lock (room.Sync)
@@ -127,15 +123,13 @@ app.MapGet("/api/chat/config", () => new { giphyKey = builder.Configuration["Gip
 app.MapGet("/api/config", (IConfiguration config, YouTubeDataService youtube) =>
     Results.Ok(new { urlPreferida = config["UrlPreferida"] ?? "", buscaYouTube = youtube.Enabled }));
 
-// Usado pela tela inicial para validar o código antes de entrar.
-app.MapGet("/api/rooms/{code}", (string code, RoomManager rooms) =>
+app.MapGet("/api/rooms", (RoomManager rooms, HttpResponse response) =>
 {
-    if (code.Length > 12) return Results.BadRequest(new { exists = false });
-    var room = rooms.Get(code);
-    return room is null
-        ? Results.NotFound(new { exists = false })
-        : Results.Ok(new { exists = true, code = room.Code, participants = room.Participants.Count });
-}).RequireRateLimiting("rooms");
+    response.Headers.CacheControl = "no-store";
+    return Results.Ok(rooms.ActiveRooms());
+});
+
+app.MapGet("/api/rooms/{**obsolete}", () => Results.NotFound());
 
 app.MapFallbackToFile("index.html", staticFiles);
 

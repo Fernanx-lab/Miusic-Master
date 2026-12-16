@@ -21,8 +21,37 @@ public class RoomManager(StickerStore stickers)
     private readonly ConcurrentDictionary<string, Room> _rooms = new();
     private readonly ConcurrentDictionary<string, (string Code, string ParticipantId)> _connections = new();
 
-    public Room? Get(string code) =>
+    // Credencial individual de mídia, válida somente enquanto a pessoa participa da sala.
+    private readonly ConcurrentDictionary<Guid, Room> _mediaSessions = new();
+
+    public Room? MediaRoom(HttpRequest request) =>
+        Guid.TryParse(request.Headers["X-Media-Token"], out var token)
+            && _mediaSessions.TryGetValue(token, out var room) ? room : null;
+
+    private Room? Get(string code) =>
         _rooms.TryGetValue(Normalize(code), out var room) ? room : null;
+
+    public List<RoomPreview> ActiveRooms()
+    {
+        var previews = new List<RoomPreview>();
+        foreach (var room in _rooms.Values.OrderBy(r => r.CreatedAt))
+        {
+            lock (room.Sync)
+            {
+                if (room.Participants.Count == 0) continue;
+                TrackPreview? track = null;
+                if (room.Current is { } current)
+                {
+                    var thumbnail = current.Thumbnail;
+                    if (thumbnail is null && current.Provider != Provider.Spotify)
+                        thumbnail = $"https://i.ytimg.com/vi/{current.ExternalId}/mqdefault.jpg";
+                    track = new(current.Title, current.Author, thumbnail, room.IsPlaying);
+                }
+                previews.Add(new(room.Participants.Count, track));
+            }
+        }
+        return previews;
+    }
 
     public static string Normalize(string code) => (code ?? "").Trim().ToUpperInvariant();
 
@@ -51,6 +80,7 @@ public class RoomManager(StickerStore stickers)
         {
             room.HostId = host.Id;
             room.Participants.Add(host);
+            _mediaSessions[host.MediaToken] = room;
         }
         _connections[connectionId] = (room.Code, host.Id);
         return (room, host);
@@ -73,6 +103,7 @@ public class RoomManager(StickerStore stickers)
             if (room.Participants.Count >= MaxParticipantsPerRoom)
                 throw new HubException("A sala está cheia.");
             room.Participants.Add(me);
+            _mediaSessions[me.MediaToken] = room;
         }
         _connections[connectionId] = (room.Code, me.Id);
         return (room, me);
@@ -91,6 +122,7 @@ public class RoomManager(StickerStore stickers)
             left = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
             if (left is null) return (room, null, false);
             room.Participants.Remove(left);
+            _mediaSessions.TryRemove(left.MediaToken, out _);
             RemoveVote(room, left.Id);
 
             if (room.Participants.Count == 0)
@@ -442,6 +474,7 @@ public class RoomManager(StickerStore stickers)
                      ?? throw new HubException("Participante não encontrado.");
             if (target.Id == me.Id) throw new HubException("Você não pode remover a si mesmo.");
             room.Participants.Remove(target);
+            _mediaSessions.TryRemove(target.MediaToken, out _);
             RemoveVote(room, target.Id);
         }
         _connections.TryRemove(target.ConnectionId, out _);
