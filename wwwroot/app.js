@@ -27,6 +27,7 @@ let state = null;      // RoomState vindo do servidor
 let myId = null;       // meu participantId
 let myName = '';
 let roomCode = '';
+let mediaToken = null;
 let audioUnlocked = false;
 const chat = initChat();
 const photos = initPhotos();
@@ -111,7 +112,7 @@ async function goToPreferredAddress() {
     const timer = setTimeout(() => ctrl.abort(), 2500);
     await fetch(preferredUrl + '/api/config', { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
     clearTimeout(timer);
-    location.replace(preferredUrl + location.pathname + location.search);
+    location.replace(preferredUrl + '/');
   } catch {
     // não deu para confirmar que este PC alcança o nome: fica no IP e oferece o link
     showIpBanner();
@@ -124,8 +125,7 @@ function showIpBanner() {
   link.textContent = `Abrir por ${preferredUrl.replace(/^https?:\/\//, '')}`;
   link.onclick = (e) => {
     e.preventDefault();
-    const room = roomCode ? `?room=${roomCode}` : location.search;
-    location.href = preferredUrl + location.pathname + room;
+    location.href = preferredUrl + '/';
   };
   $('#ip-banner-close').onclick = () => {
     sessionStorage.setItem('jam.ipBannerClosed', '1');
@@ -207,6 +207,7 @@ function initConnection() {
     try {
       chat.beginJoin();
       const res = await conn.invoke('JoinRoom', roomCode, myName);
+      mediaToken = res.mediaToken;
       myId = res.participantId;
       chat.join(res.messages);
       onState(res.state);
@@ -228,11 +229,69 @@ function initConnection() {
 }
 
 // ---------------------------------------------------------------- landing
+function roomPreview({ count, track }, index) {
+  const card = $('#room-preview').content.firstElementChild.cloneNode(true);
+  const set = (selector, text) => {
+    const el = card.querySelector(selector);
+    el.textContent = text;
+    el.title = text;
+  };
+  set('.preview-head strong', 'Sala ' + String(index + 1).padStart(2, '0'));
+  set('.preview-head span', count === 1 ? '1 pessoa' : count + ' pessoas');
+  set('.preview-track small', !track ? 'Sem música' : track.playing ? 'Tocando agora' : 'Em pausa');
+  set('.preview-track b', track?.title || 'Aguardando uma faixa');
+  set('.preview-track span', track?.author || '');
+  if (track?.thumbnail?.startsWith('https://')) {
+    const image = new Image();
+    image.alt = '';
+    image.loading = 'lazy';
+    image.referrerPolicy = 'no-referrer';
+    image.onerror = () => image.remove();
+    image.src = track.thumbnail;
+    card.querySelector('.preview-cover').append(image);
+  }
+  return card;
+}
+
+let directoryRequest;
+let lastDirectory;
+async function refreshDirectory() {
+  if (document.hidden || $('#landing').hidden || directoryRequest) return;
+  const request = directoryRequest = new AbortController();
+  const timer = setTimeout(() => request.abort(), 8000);
+  try {
+    const response = await fetch('/api/rooms', { cache: 'no-store', signal: request.signal });
+    if (!response.ok) throw new Error();
+    const rooms = await response.json();
+    if (request !== directoryRequest) return;
+    const snapshot = JSON.stringify(rooms);
+    if (snapshot === lastDirectory) return;
+    const list = $('#active-rooms');
+    const offset = list.scrollTop;
+    const left = list.scrollLeft;
+    list.replaceChildren(...rooms.map(roomPreview));
+    $('#room-total').textContent = rooms.length;
+    $('#directory').hidden = !rooms.length;
+    $('#directory-status').textContent = rooms.length ? '' : 'Nenhuma sala ativa no momento.';
+    list.scrollTop = offset;
+    list.scrollLeft = left;
+    lastDirectory = snapshot;
+  } catch {
+    if (request !== directoryRequest) return;
+    $('#directory').hidden = true;
+    $('#directory-status').textContent = 'Salas indisponíveis para consulta. Tente entrar com o código.';
+    lastDirectory = null;
+  } finally {
+    clearTimeout(timer);
+    if (request === directoryRequest) directoryRequest = null;
+  }
+}
+
 function initLanding() {
-  const params = new URLSearchParams(location.search);
-  const codeFromUrl = (params.get('room') || '').toUpperCase();
+  refreshDirectory();
+  setInterval(refreshDirectory, 10000);
+  document.addEventListener('visibilitychange', refreshDirectory);
   $('#name').value = localStorage.getItem('jam.name') || '';
-  if (codeFromUrl) $('#code').value = codeFromUrl;
 
   $('#btn-create').addEventListener('click', () => enter('create'));
   $('#join-form').addEventListener('submit', e => {
@@ -278,9 +337,15 @@ async function enter(mode) {
       : await conn.invoke('JoinRoom', code, name);
     myId = res.participantId;
     roomCode = res.state.code;
+    mediaToken = res.mediaToken;
+    $('#code').value = '';
     audioUnlocked = true; // o clique em Criar/Entrar já conta como gesto do usuário
-    history.replaceState(null, '', `?room=${roomCode}`);
     $('#landing').hidden = true;
+    directoryRequest?.abort();
+    directoryRequest = null;
+    $('#directory').hidden = true;
+    $('#active-rooms').replaceChildren();
+    lastDirectory = null;
     $('#room').hidden = false;
     chat.join(res.messages);
     onState(res.state);
@@ -297,12 +362,14 @@ function leaveToLanding(msg) {
   $('#rename-dialog').close();
   chat.clear();
   roomCode = '';
+  mediaToken = null;
+  $('#room-code').textContent = '------';
   myId = null;
   state = null;
   player.unload();
   $('#room').hidden = true;
   $('#landing').hidden = false;
-  history.replaceState(null, '', location.pathname);
+  refreshDirectory();
   $('#code').value = '';
   if (msg) showLandingError(msg);
 }
@@ -353,8 +420,6 @@ function initRoom() {
       save.disabled = cancel.disabled = nickname.disabled = false;
     }
   };
-  $('#btn-copy-link').addEventListener('click', () =>
-    copy(`${location.origin}${location.pathname}?room=${roomCode}`, 'Link copiado! Mande para a galera.'));
   $('#btn-copy-code').addEventListener('click', () => copy(roomCode, 'Código copiado!'));
   $('#btn-leave').addEventListener('click', async () => {
     try { await conn.invoke('LeaveRoom'); } catch { /* ignora */ }

@@ -11,7 +11,7 @@
   <script src="install.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -30,6 +30,12 @@
         MiusicMaster
       </div>
       <p>Sua turma,<br>no mesmo ritmo.</p>
+      <section id="directory" aria-labelledby="directory-title" hidden>
+        <h2 id="directory-title">Salas ativas <span id="room-total"></span></h2>
+        <ul id="active-rooms" tabindex="0" aria-label="Prévia das salas"></ul>
+        <div class="invite-tip">Peça o código a quem já está na sala.</div>
+      </section>
+      <div id="directory-status" role="status"></div>
       <div class="vinyl" aria-hidden="true"></div>
     </header>
     <form class="landing-actions" id="join-form">
@@ -57,6 +63,16 @@
   </div>
 </section>
 
+<template id="room-preview">
+  <li class="preview">
+    <div class="preview-head"><strong></strong><span></span></div>
+    <div class="preview-track">
+      <div class="preview-cover" aria-hidden="true">♫</div>
+      <div><small></small><b></b><span></span></div>
+    </div>
+  </li>
+</template>
+
 <!-- ===== Sala ===== -->
 <section id="room" class="room" hidden>
   <header class="topbar">
@@ -73,7 +89,6 @@
       </div>
       <button class="btn install-app" hidden>Instalar no PC</button>
       <button id="btn-rename" class="btn">Mudar apelido</button>
-      <button id="btn-copy-link" class="btn">🔗 Copiar link</button>
       <button id="btn-copy-code" class="btn">#️⃣ Copiar código</button>
       <button id="btn-leave" class="btn danger-outline">Sair</button>
     </div>
@@ -289,9 +304,9 @@
 <div id="toasts" class="toasts"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-<script src="stickers.js"></script>
+<script src="stickers.js?v=15"></script>
 <script src="chat.js?v=11"></script>
-<script src="photos.js"></script>
-<script src="app.js?v=13"></script>
+<script src="photos.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

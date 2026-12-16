@@ -8,6 +8,9 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ## Em desenvolvimento
 
+- O campo de mensagem do chat ficou maior no computador e no celular.
+- A tela de entrada mostra as salas ativas, o total de pessoas e a música atual com miniatura. Os participantes só são identificados dentro da sala.
+- A entrada exige o código compartilhado por um participante. O aplicativo deixou de incluir o código em URLs e nos registros de criação de sala e importação de playlist. Fotos e envio de figurinhas usam uma credencial temporária individual.
 - A versão aparece na entrada e na sala. O botão **Atualizar** fica ativo quando há uma versão mais recente e substitui o recarregamento automático.
 - Cada participante pode minimizar o vídeo do YouTube sem interromper a música. O navegador lembra a escolha.
 - O botão **Instalar no PC** abre a instalação da PWA ou mostra as instruções para o navegador.

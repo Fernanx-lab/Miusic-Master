@@ -71,7 +71,7 @@ function initStickerCreator(onSaved) {
       prepared = true;
       save.textContent = 'Salvando…';
       const res = await fetch('/api/stickers/' + name.value + '?square=' + (body === original && square.checked), {
-        method: 'POST', headers: {'X-Room-Code': roomCode}, body
+        method: 'POST', headers: {'X-Media-Token': mediaToken}, body
       });
       if (!res.ok) {
         error.textContent = [400,409].includes(res.status) ? await res.json() : 'Não foi possível salvar a figurinha.';

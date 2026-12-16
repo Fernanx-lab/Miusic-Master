@@ -19,7 +19,7 @@ public static class StickerEndpoints
     private static async Task<IResult> Create(string name, bool square, HttpRequest request,
         StickerStore store, RoomManager rooms, IHubContext<JamHub> hub, CancellationToken ct)
     {
-        if (rooms.Get(request.Headers["X-Room-Code"].ToString()) is null)
+        if (rooms.MediaRoom(request) is null)
             return Results.BadRequest("Entre em uma sala para criar figurinhas.");
         if (!Regex.IsMatch(name, @"\A[a-z0-9_-]{1,32}\z"))
             return Results.BadRequest("Use até 32 letras minúsculas sem acento, números, hífen ou _.");

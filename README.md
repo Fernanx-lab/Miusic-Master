@@ -1,10 +1,16 @@
 # MiusicMaster 🎧
 
-Jam musical em tempo real: crie uma sala, convide por link ou código e montem a fila juntos com links do **YouTube**, **YouTube Music** e **Spotify**.
+Crie uma sala, compartilhe o código e montem a fila juntos com links do **YouTube**, **YouTube Music** e **Spotify**.
 
 Feito em **C# / ASP.NET Core 10** com **SignalR** (tempo real) e front-end em HTML/CSS/JS puro.
 
 O que mudou em cada atualização está no [CHANGELOG](CHANGELOG.md).
+
+## Salas ativas
+
+Antes de entrar, qualquer pessoa com acesso ao site vê o total de participantes e a música atual com capa e estado de reprodução em cada sala ativa. A numeração indica apenas a posição na lista. Os apelidos e as fotos aparecem dentro da sala. A prévia é atualizada a cada 10 segundos enquanto a tela de entrada está visível. No celular, deslize para o lado para ver outras salas.
+
+Para entrar, peça o código de seis caracteres a qualquer participante. A lista pública não inclui o código, fotos, fila ou mensagens. A página usa o mesmo endereço para todas as salas. Ao recarregar, digite o código novamente.
 
 ## Rodando para desenvolver
 
@@ -30,6 +36,7 @@ docker compose up -d --build
 ```
 
 - Recriar o contêiner **encerra as salas abertas**. A atualização da interface é opcional enquanto a aba estiver aberta. Todos usam o mesmo servidor.
+- Para publicar a v1.1.3, aguarde as salas ficarem vazias. Versões sem a lista pública precisam de confirmação de quem administra o servidor. Depois da troca, peça a quem manteve uma aba antiga aberta para recarregar antes de criar ou entrar em uma sala. A interface antiga ainda pode mostrar o código na URL.
 - Antes de publicar uma nova versão, incremente o número em `wwwroot/version.json` (por exemplo, de `1.0.0` para `1.0.1`) e reconstrua a imagem. Reiniciar a mesma versão mantém o botão desativado.
 - A entrada e a sala exibem a versão da aba. A jam verifica se há uma versão maior a cada minuto com a página visível, ao voltar à aba e ao reconectar. Clique em **Atualizar** para recarregar ou continue usando a interface atual. Reabrir ou recarregar a página também carrega a versão publicada.
 - As figurinhas ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
@@ -71,7 +78,7 @@ Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado aut
 ## Como funciona
 
 1. **Criar nova sala** → digite seu apelido e clique nesse botão para ser o **host**. Para entrar em uma sala existente, informe o apelido e o código de seis caracteres e clique em **Entrar na sala**.
-2. **Convidar** → botão "Copiar link" (`/?room=CÓDIGO`) ou "Copiar código".
+2. **Convidar** → dentro da sala, use **Copiar código** e envie o código apenas a quem deseja convidar. Links antigos abrem a tela inicial sem preencher o código.
 3. **Adicionar música** → digite o nome da música e escolha nos resultados (veja [Busca por nome](#busca-por-nome-e-importação-de-playlist-youtube)) ou cole um link no campo. Aceita:
    - `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…`
    - `music.youtube.com/watch?v=…`
@@ -126,7 +133,7 @@ Abaixo do player, cada pessoa pode ajustar o volume de 0 a 100% ou silenciar o p
 
 - **Por conexão** (vale em qualquer lugar): até ~4 ações por segundo, até 5 músicas seguidas (depois 1 a cada 5 s) e até 5 entradas em sala seguidas. Quem passa do limite recebe um aviso "Calma!"; quem insiste 60 vezes seguidas é desconectado.
 - **Por sala**: até 50 participantes, 200 músicas na fila e 15 músicas na fila por pessoa (o host não tem esse limite). No servidor todo, até 100 salas.
-- **Por IP** (seção `Seguranca` do `appsettings.json`): conexões abertas, requisições por minuto e consultas de código de sala por minuto (contra quem fica chutando códigos). No Docker Desktop todo mundo chega com o mesmo IP, por isso o `docker-compose.yml` usa valores mais folgados.
+- **Por IP** (seção `Seguranca` do `appsettings.json`) há limites de conexões abertas e requisições por minuto. No Docker Desktop todo mundo chega com o mesmo IP, por isso o `docker-compose.yml` usa valores mais folgados.
 - Entradas validadas: links de até 500 caracteres, posição do player válida, nomes sem caracteres invisíveis, mensagens de até 8 KB e respostas do YouTube/Spotify com tamanho limitado.
 
 ### Sincronização

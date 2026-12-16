@@ -18,7 +18,6 @@ services:
       # Os limites por conexão (cliques, músicas, desconexão de quem insiste) não mudam.
       Seguranca__ConexoesPorIp: "300"
       Seguranca__RequisicoesPorMinutoPorIp: "6000"
-      Seguranca__ConsultasDeSalaPorMinutoPorIp: "600"
       Giphy__PublicKey: "${GIPHY_PUBLIC_KEY:-}"
     restart: unless-stopped
     volumes:
