@@ -110,17 +110,15 @@ public class RoomManager(StickerStore stickers)
     }
 
     /// <summary>Retorna a sala mesmo quando vazia para remover a conexão do grupo SignalR.</summary>
-    public (Room? Room, Participant? Left, bool HostChanged) LeaveCurrent(string connectionId)
+    public (Room? Room, ChatMessage? Notice, string? NewHost) LeaveCurrent(string connectionId)
     {
-        if (!_connections.TryRemove(connectionId, out var entry)) return (null, null, false);
-        if (!_rooms.TryGetValue(entry.Code, out var room)) return (null, null, false);
+        if (!_connections.TryRemove(connectionId, out var entry)) return default;
+        if (!_rooms.TryGetValue(entry.Code, out var room)) return default;
 
-        Participant? left;
-        var hostChanged = false;
         lock (room.Sync)
         {
-            left = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
-            if (left is null) return (room, null, false);
+            var left = room.Participants.FirstOrDefault(p => p.Id == entry.ParticipantId);
+            if (left is null) return (room, null, null);
             room.Participants.Remove(left);
             _mediaSessions.TryRemove(left.MediaToken, out _);
             RemoveVote(room, left.Id);
@@ -128,17 +126,21 @@ public class RoomManager(StickerStore stickers)
             if (room.Participants.Count == 0)
             {
                 _rooms.TryRemove(room.Code, out _);
-                return (room, left, false);
+                return (room, null, null);
             }
 
+            string? newHost = null;
             if (left.IsHost)
             {
                 var next = room.Participants.OrderBy(p => p.JoinedAt).First();
                 PromoteHost(room, next);
-                hostChanged = true;
+                newHost = next.Name;
             }
+            var notice = new ChatMessage(++room.LastMessageId, left.Id, left.Name,
+                $"{left.Name} abandonou os coleguinhas", null, DateTimeOffset.UtcNow, IsNotice: true);
+            RememberMessage(room, notice);
+            return (room, notice, newHost);
         }
-        return (room, left, hostChanged);
     }
 
     public (string Code, ChatMessage Message) SendMessage(string connectionId, string? text, string? gif)
@@ -386,6 +388,21 @@ public class RoomManager(StickerStore stickers)
     {
         room.SkipVotes.Remove(id);
         if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
+    }
+
+    public Room SkipOwnTrack(string connectionId, string trackId)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            if (room.Current is null || room.Current.Id != trackId)
+                throw new HubException("Essa música já terminou.");
+            if (room.Current.AddedById != me.Id)
+                throw new HubException("Você só pode pular músicas que adicionou.");
+            Advance(room);
+        }
+        return room;
     }
 
     public Room Skip(string connectionId)

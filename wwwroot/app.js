@@ -35,6 +35,7 @@ const photos = initPhotos();
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
 const can = (perm) => amHost() || me()?.permissions?.[perm] === true;
+const ownSkip = () => !!state?.current && state.current.addedById === myId && !can('skip');
 
 // ---------------------------------------------------------------- util
 function toast(msg, isError = false) {
@@ -464,12 +465,19 @@ function initRoom() {
     if (!state?.current) return;
     invoke(state.isPlaying ? 'Pause' : 'Play').catch(() => {});
   });
-  $('#btn-skip').addEventListener('click', () => invoke('Skip').catch(() => {}));
+  function skipCurrent() {
+    if (!state?.current) return;
+    return ownSkip() ? invoke('SkipOwnTrack', state.current.id) : invoke('Skip');
+  }
+  $('#btn-skip').addEventListener('click', () => skipCurrent()?.catch(() => {}));
   $('#vote-skip').onclick = async e => {
     const button = e.currentTarget;
     if (!state?.current) return;
     button.disabled = true;
-    try { await invoke('VoteSkip', state.current.id); }
+    try {
+      if (ownSkip()) await skipCurrent();
+      else await invoke('VoteSkip', state.current.id);
+    }
     catch { button.disabled = false; }
   };
   $('#voting-enabled').onchange = async e => {
@@ -481,18 +489,30 @@ function initRoom() {
   };
 
   const seek = $('#seek');
-  let seeking = false;
-  seek.addEventListener('pointerdown', () => (seeking = true));
+  // Um controle desativado pode receber pointerdown sem emitir change.
+  // Só suspendemos o relógio quando o valor muda durante um arraste válido.
+  let previewTrack = null;
+  const cancelPreview = () => { previewTrack = null; };
   seek.addEventListener('input', () => {
-    if (!seeking) return;
+    if (seek.disabled || !state?.current) return;
+    previewTrack = state.current.id;
     $('#time-cur').textContent = fmtTime((seek.value / 1000) * player.duration());
   });
   seek.addEventListener('change', () => {
-    seeking = false;
+    const trackId = previewTrack;
+    cancelPreview();
+    if (seek.disabled || !trackId || trackId !== state?.current?.id) return;
     const dur = player.duration();
     if (dur > 0) invoke('Seek', (seek.value / 1000) * dur).catch(() => {});
   });
-  player.isSeeking = () => seeking;
+  seek.addEventListener('pointercancel', cancelPreview);
+  seek.addEventListener('blur', cancelPreview);
+  window.addEventListener('blur', cancelPreview);
+  document.addEventListener('visibilitychange', cancelPreview);
+  player.isSeeking = () => {
+    if (seek.disabled || previewTrack !== state?.current?.id || !seek.matches(':active')) cancelPreview();
+    return previewTrack !== null;
+  };
 
   $('#btn-audio-gate').addEventListener('click', () => {
     audioUnlocked = true;
@@ -625,13 +645,16 @@ function render() {
   $('#btn-playpause').disabled = !ctrl || !cur;
   $('#btn-playpause').textContent = s.isPlaying ? '⏸' : '▶';
   $('#seek').disabled = !ctrl || !cur;
-  $('#btn-skip').disabled = !can('skip') || !cur;
-  $('#controls-hint').hidden = ctrl;
+  const mine = ownSkip();
+  $('#btn-skip').disabled = !cur || !(can('skip') || mine);
+  $('#btn-skip').title = mine ? 'Pular minha música' : 'Pular';
+  $('#controls-hint').hidden = ctrl || mine;
   $('#voting-enabled').checked = s.votingEnabled;
-  $('#vote-row').hidden = !s.votingEnabled || !cur;
+  $('#vote-row').hidden = !cur || (!s.votingEnabled && !mine);
   const voted = s.skipVotes?.includes(myId);
-  $('#vote-skip').disabled = !!voted;
-  $('#vote-skip').textContent = voted ? 'Você já votou' : 'Votar para pular';
+  $('#vote-skip').disabled = !mine && !!voted;
+  $('#vote-skip').textContent = mine ? 'Pular minha música' : voted ? 'Você já votou' : 'Votar para pular';
+  $('#vote-count').hidden = !s.votingEnabled;
   $('#vote-count').textContent = `${s.skipVotes.length} de ${s.votesNeeded} ${s.votesNeeded === 1 ? 'voto' : 'votos'}`;
 
   // adicionar
@@ -830,6 +853,7 @@ const player = {
     if (t.id !== this.loadedTrackId) {
       this.loadedTrackId = t.id;
       this.endedFired = false;
+      updateProgress(0, 0);
       this.load(t, s.position, s.isPlaying);
     } else {
       this.applyPlayback(s.isPlaying, s.position, true);
