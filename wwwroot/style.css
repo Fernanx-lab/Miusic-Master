@@ -51,11 +51,11 @@ a { color: var(--accent-2); }
 .btn.danger-outline:hover { background: rgba(239,68,68,.12); }
 .btn.tiny { padding: 4px 8px; font-size: 12px; border-radius: 7px; }
 
-input[type="text"], input:not([type]) {
+input[type="text"], input:not([type]), textarea {
   width: 100%; background: var(--bg-2); color: var(--text); border: 1px solid var(--border);
   border-radius: 10px; padding: 11px 13px; font: inherit; outline: none;
 }
-input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,255,.25); }
+input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,255,.25); }
 .field { display: block; margin: 18px 0 12px; }
 .field span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .error { color: #fca5a5; background: rgba(239,68,68,.1); border: 1px solid rgba(239,68,68,.35); padding: 10px; border-radius: 10px; }
@@ -398,7 +398,7 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 #chat-dialog #chat-log { min-height: 0; flex: 1; }
 #chat-dialog #gif-picker { max-width: 420px; }
 #chat-dialog #gif-grid { max-height: min(42dvh, 360px); }
-#chat-new { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); background: #5a40bc; }
+#chat-new { position: absolute; bottom: calc(var(--draft-height, 48px) + 32px); left: 50%; transform: translateX(-50%); background: #5a40bc; }
 body:has(#chat-dialog[open]) { overflow: hidden; }
 #chat-log:empty::before { content: "Comece a conversa com uma mensagem ou um GIF."; display: grid; place-items: center; height: 100%; padding: 0 24px; text-align: center; color: var(--muted); font-size: 14px; }
 .bubble { width: fit-content; max-width: 90%; overflow-wrap: anywhere; margin-bottom: 8px; background: var(--bg-2); font-size: 14px; padding: 8px 11px; border-radius: 12px 12px 12px 3px; }
@@ -406,16 +406,20 @@ body:has(#chat-dialog[open]) { overflow: hidden; }
 .bubble strong { font-size: 12px; color: #c3b4ff; }
 .bubble time { margin-left: 8px; color: #b4bbcb; font-size: 11px; }
 .bubble img { display: block; width: 180px; max-width: 100%; height: 120px; object-fit: contain; border-radius: 8px; margin-top: 4px; }
-#chat-form { display: flex; gap: 6px; margin-top: 10px; }
-#chat-form input { flex: 1; min-width: 0; min-height: 48px; padding-inline: 10px; }
-#chat-form .btn { display: grid; place-items: center; padding: 0; flex: 0 0 38px; }
+.message-text { white-space: pre-wrap; }
+#chat-form { display: flex; align-items: flex-end; flex: none; gap: 6px; margin-top: 10px; }
+#chat-text {
+  flex: 1; min-width: 0; min-height: 48px; max-height: 158px; line-height: 22px;
+  padding: 12px 10px; resize: none; field-sizing: content; overflow-wrap: anywhere;
+  overflow-y: auto; scrollbar-width: thin;
+}
+#chat-form .btn { height: 48px; display: grid; place-items: center; padding: 0; flex: 0 0 38px; }
 @media (max-width: 420px) {
   .chat { padding-inline: 10px; }
   #chat-form .btn { flex-basis: 35px; }
 }
 #gif-toggle { color: #c3b4ff; font-size: 13px; font-weight: bold; }
-#gif-toggle[aria-expanded=true] { border-color: var(--accent); }
-#gif-picker { position: absolute; bottom: 74px; inset-inline: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); }
+#gif-picker { position: absolute; bottom: calc(var(--draft-height, 48px) + 26px); inset-inline: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); }
 #gif-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; max-height: 180px; overflow-y: auto; margin-top: 8px; }
 #gif-grid button { padding: 0; overflow: hidden; }
 #gif-grid button:hover { border-color: var(--accent-2); }
@@ -430,9 +434,8 @@ body:has(#chat-dialog[open]) { overflow: hidden; }
 /* Galeria compartilhada */
 .media-tabs, .dialog-actions { display: flex; gap: 6px; align-items: center; }
 .media-tabs { margin-bottom: 9px; }
-.media-tabs button[aria-pressed=true], #sticker-toggle[aria-expanded=true] { background: #332958; border-color: var(--accent); color: #d7ccff; }
+.media-tabs button[aria-pressed=true], #gif-toggle[aria-expanded=true] { background: #332958; border-color: var(--accent); color: #d7ccff; }
 #sticker-add { margin-left: auto; }
-#chat-form #sticker-toggle { color: #c3b4ff; }
 #gif-grid span { display: block; padding: 3px; overflow: hidden; text-overflow: ellipsis; color: #cfc7ed; font-size: 11px; }
 #gif-status:not(:empty) { padding: 10px; color: var(--muted); text-align: center; }
 dialog { color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); width: min(360px, 94vw); padding: 22px; }
