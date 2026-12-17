@@ -8,7 +8,7 @@ namespace MiusicMaster.Services;
 /// Limita quantas chamadas cada conexão pode fazer ao hub, para ninguém travar a jam
 /// com cliques repetidos ou scripts. Quem insiste demais depois de bloqueado é desconectado.
 /// </summary>
-public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilter> logger) : IHubFilter
+public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilter> logger, RoomEntryGuard guard) : IHubFilter
 {
     /// <summary>Conexões abertas ao mesmo tempo vindas do mesmo IP ("Seguranca:ConexoesPorIp").</summary>
     private readonly int _maxConnectionsPerIp = config.GetValue("Seguranca:ConexoesPorIp", 30);
@@ -21,6 +21,8 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         ["CreateRoom"] = "entrar",
         ["JoinRoom"] = "entrar",
         ["AddTrack"] = "adicionar",
+        ["QueueRanked"] = "adicionar",
+        ["QueueWeekly"] = "adicionar",
         ["SearchYouTube"] = "buscar",
         ["ImportPlaylist"] = "importar",
         ["SyncPosition"] = "sync",
@@ -121,6 +123,7 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
                         hub.ConnectionId, limits.Ip);
                     hub.Abort();
                 }
+                if (invocation.HubMethodName == "JoinRoom") guard.CheckWait(guard.Browser(hub));
                 throw new HubException(name switch
                 {
                     "adicionar" => "Calma! Você está adicionando músicas rápido demais. Espere alguns segundos.",

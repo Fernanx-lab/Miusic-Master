@@ -69,15 +69,67 @@ function initChat() {
   expand.onclick = () => toggleSize(!dialog.open);
   dialog.oncancel = e => {
     e.preventDefault();
-    if (!picker.hidden) showPicker(false);
+    if (reactionMenu) closeReactions();
+    else if (!picker.hidden) showPicker(false);
     else toggleSize(false);
   };
 
+  let reactionMenu;
+  const emojis = ['😂', '❤️', '🔥', '👏', '👍', '💀'];
+  function closeReactions() {
+    if (!reactionMenu) return;
+    reactionMenu.closest('.bubble')?.querySelector('.react-message')?.setAttribute('aria-expanded', 'false');
+    reactionMenu.remove();
+    reactionMenu = null;
+  }
+  document.addEventListener('pointerdown', e => {
+    if (reactionMenu && !reactionMenu.contains(e.target) && !e.target.closest('.react-message')) closeReactions();
+  });
+  card.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && reactionMenu) {
+      e.preventDefault();
+      closeReactions();
+    }
+  });
+  function emojiButton(id, emoji, count) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = count ? emoji + ' ' + count : emoji;
+    button.title = 'Reagir com ' + emoji;
+    button.onclick = async () => {
+      button.disabled = true;
+      closeReactions();
+      try { await invoke('ReactToMessage', id, emoji); }
+      catch { button.disabled = false; }
+    };
+    return button;
+  }
+  function paintReactions(row, message) {
+    const counts = row.querySelector('.message-counts');
+    counts.replaceChildren(...Object.entries(message.reactions || {}).map(
+      ([emoji, count]) => emojiButton(message.id, emoji, count)));
+    row.dataset.revision = message.revision;
+  }
+
   function append(m, initial = false) {
+    const next = Number(log.lastElementChild?.dataset.id) >= m.id
+      ? Array.from(log.children).find(el => Number(el.dataset.id) >= m.id) : null;
+    const existing = Number(next?.dataset.id) === m.id;
+    if (existing) {
+      if (Number(next.dataset.revision) >= m.revision) return;
+      if (next.contains(reactionMenu)) closeReactions();
+      if (!m.deleted) {
+        const atEnd = nearBottom();
+        paintReactions(next, m);
+        if (atEnd) bottom();
+        return;
+      }
+    }
     const mine = m.authorId === myId;
     const follow = !initial && ((mine && !m.deleted) || nearBottom());
     const row = document.createElement('div');
     row.dataset.id = m.id;
+    row.dataset.revision = m.revision;
     row.className = mine ? 'bubble mine' : 'bubble';
     const author = document.createElement('strong');
     author.textContent = mine ? 'Você' : m.author;
@@ -106,6 +158,28 @@ function initChat() {
       };
       row.append(remove);
     }
+    if (!m.deleted && !m.isNotice) {
+      const react = document.createElement('button');
+      react.className = 'react-message';
+      react.textContent = '☺+';
+      react.title = 'Reagir à mensagem';
+      react.setAttribute('aria-label', react.title);
+      react.setAttribute('aria-expanded', 'false');
+      react.onclick = () => {
+        const open = row.contains(reactionMenu);
+        closeReactions();
+        if (open) return;
+        const atEnd = nearBottom();
+        reactionMenu = document.createElement('div');
+        reactionMenu.className = 'message-emojis';
+        reactionMenu.append(...emojis.map(emoji => emojiButton(m.id, emoji)));
+        row.append(reactionMenu);
+        react.setAttribute('aria-expanded', 'true');
+        if (atEnd) bottom();
+        else reactionMenu.scrollIntoView({block: 'nearest'});
+      };
+      row.append(react);
+    }
     if (m.gif) {
       const image = new Image();
       image.loading = 'lazy';
@@ -119,13 +193,15 @@ function initChat() {
       body.textContent = m.text;
       row.append(body);
     }
-    const next = Number(log.lastElementChild?.dataset.id) >= m.id
-      ? Array.from(log.children).find(el => Number(el.dataset.id) >= m.id) : null;
-    if (Number(next?.dataset.id) === m.id) {
-      if (m.deleted) {
-        next.replaceWith(row);
-        if (follow) bottom();
-      }
+    if (!m.deleted && !m.isNotice) {
+      const counts = document.createElement('div');
+      counts.className = 'message-counts';
+      row.append(counts);
+      paintReactions(row, m);
+    }
+    if (existing) {
+      next.replaceWith(row);
+      if (follow) bottom();
       return;
     }
     log.insertBefore(row, next || null);
@@ -144,6 +220,7 @@ function initChat() {
   }
 
   function join(messages) {
+    closeReactions();
     const sender = myId;
     fetch('/api/stickers').then(res => res.json()).then(items => {
       if (sender !== myId) return;
@@ -338,6 +415,7 @@ function initChat() {
   };
 
   function clear() {
+    closeReactions();
     people.open = false;
     closeCreator();
     if (dialog.open) toggleSize(false);

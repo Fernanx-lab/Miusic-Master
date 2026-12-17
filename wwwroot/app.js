@@ -31,6 +31,7 @@ let mediaToken = null;
 let audioUnlocked = false;
 const chat = initChat();
 const photos = initPhotos();
+const ratings = initRatings();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
@@ -194,6 +195,7 @@ function initConnection() {
     .build();
 
   conn.on('StateUpdated', onState);
+  conn.on('Reactions', ratings.receive);
   conn.on('PositionSync', onPositionSync);
   conn.on('Notice', (m) => toast(m));
   conn.on('ChatMessage', chat.receive);
@@ -359,6 +361,7 @@ async function enter(mode) {
 }
 
 function leaveToLanding(msg) {
+  ratings.clear();
   photos.clear();
   $('#rename-dialog').close();
   chat.clear();
@@ -603,6 +606,8 @@ async function searchYouTube(query) {
 
 // ---------------------------------------------------------------- render
 function onState(s) {
+  if (state?.reactions && s.current?.id === state.current?.id && state.reactions.revision > s.reactions?.revision)
+    s.reactions = state.reactions;
   state = s;
   if (!me()) return; // estado antigo ou fomos removidos
   if (myName !== me().name) {
@@ -664,6 +669,7 @@ function render() {
   $('#add-hint').hidden = add;
 
   renderQueue();
+  ratings.render();
   renderHistory();
   renderPeople();
   renderHostPanel();

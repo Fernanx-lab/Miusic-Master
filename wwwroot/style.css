@@ -267,7 +267,7 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .track .actions { display: flex; gap: 4px; }
 .track .added-by { margin-top: 3px; font-size: 12px; color: #adb4c6; overflow-wrap: anywhere; }
 .track .added-by bdi { color: #c2adff; font-weight: 600; }
-#queue, #history { container-type: inline-size; }
+#queue, #history, #ranking { container-type: inline-size; }
 @container (max-width: 440px) {
   .track:not(.search-results-item) { grid-template-columns: 18px 42px minmax(0, 1fr); gap: 6px; }
   .track .thumb { width: 42px; height: 42px; }
@@ -310,7 +310,49 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .person .perm-grid { margin-top: 2px; }
 .person .host-actions { display: flex; gap: 6px; margin-top: 2px; }
 
-#vote-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 13px; color: #b9bdd2; }
+.track-feedback, #vote-row, #music-lists, #reactions {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #b9bdd2;
+}
+.track-feedback { justify-content: space-between; row-gap: 10px; }
+.track-feedback > div { margin-top: 12px; }
+#reactions .btn { position: relative; padding: 7px 12px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#like[aria-pressed=true] { background: #153b34; border-color: #42b595; color: #9cf6d5; }
+#dislike[aria-pressed=true] { background: #492133; border-color: #dd658e; color: #ffc0d1; }
+.floating-reaction {
+  position: absolute; pointer-events: none; left: 20%; top: 0; font-size: 23px;
+  animation: react-up 1s ease-out forwards;
+}
+@keyframes react-up {
+  from { transform: translateY(0) scale(.65); }
+  35% { opacity: 1; }
+  to { transform: translate(var(--drift),-72px) rotate(-14deg) scale(1.15); opacity: 0; }
+}
+#music-lists { margin-bottom: 12px; gap: 6px; }
+#music-lists .btn { padding: 8px 10px; font-weight: 600; }
+#music-lists [aria-pressed=true] { background: #332958; border-color: var(--accent); color: #eee9ff; }
+#room-dj { color: #ffdb8b; margin-left: 8px; overflow-wrap: anywhere; }
+#awards { margin-bottom: 12px; font-size: 13px; color: #cfc5ff; }
+#awards summary { cursor: pointer; line-height: 1.8; }
+#award-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 6px; padding: 0; margin: 10px 0; }
+#award-list li { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: var(--bg-2); overflow-wrap: anywhere; }
+#award-list span { font-size: 12px; color: #c0c6da; }
+#roulette-winner { background: #30244e; color: #eee8ff; padding: 12px; border-radius: 10px; margin-bottom: 12px; overflow-wrap: anywhere; }
+#roulette { width: 100%; font-size: 14px; }
+#roulette + p { margin: 8px 0 16px; }
+#resenha-status { color: #bbadff; }
+#room-dj bdi { font-weight: 700; }
+#awards[open] #room-dj { display: none; }
+#room-dj span { white-space: nowrap; }
+@media (max-width: 540px) {
+  #room-dj { display: block; margin-left: 16px; }
+}
+#ranking-info { line-height: 1.5; }
+#ranking:not(:empty) { margin-top: 10px; max-height: 440px; overflow-y: auto; scrollbar-width: thin; }
+#ranking .added-by { white-space: pre; }
+@media (max-width: 480px) {
+  #music-lists .btn { font-size: 12px; padding: 7px; flex: 1; }
+  #music-lists .btn { flex-basis: calc(50% - 4px); white-space: normal; }
+}
 #vote-skip { font-size: 13px; color: #d6cbff; padding: 8px 10px; }
 #host-panel .toggle + p { margin: 7px 0 18px; }
 
@@ -342,6 +384,12 @@ input:not([type]):focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgb
 .people-panel .card-head { position: sticky; top: -12px; background: var(--card); padding-block: 8px; }
 .delete-message { vertical-align: middle; background: none; border: none; padding: 4px; margin-left: 6px; color: #b9aedc; cursor: pointer; }
 .delete-message:hover, .delete-message:focus-visible { color: #ff9aab; }
+.react-message { border: 0; background: transparent; color: #c8baff; font-size: 16px; cursor: pointer; padding: 2px 4px; margin-left: 4px; }
+.react-message:hover, .react-message[aria-expanded=true] { color: white; background: #544281; border-radius: 6px; }
+.message-emojis, .message-counts:not(:empty) { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.message-emojis button, .message-counts button { background: #232739; border: 1px solid #454b66; border-radius: 9px; color: white; font-size: 13px; padding: 3px 6px; cursor: pointer; }
+.message-emojis button { font-size: 17px; padding: 4px; }
+.message-emojis button:hover, .message-counts button:hover { background: #463278; border-color: var(--accent-2); }
 .deleted { font-style: italic; font-size: 13px; color: #b9b6ca; }
 #chat-log { height: clamp(320px, 46dvh, 550px); overflow-y: auto; padding-right: 4px; scrollbar-width: thin; overscroll-behavior: contain; }
 .side:has(#host-panel[hidden]) > .chat #chat-log { height: clamp(380px, 100dvh - 260px, 900px); }

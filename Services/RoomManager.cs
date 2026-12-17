@@ -6,7 +6,7 @@ using MiusicMaster.Models;
 namespace MiusicMaster.Services;
 
 /// <summary>Estado em memória de todas as salas. Toda regra de permissão vive aqui.</summary>
-public class RoomManager(StickerStore stickers)
+public class RoomManager(StickerStore stickers, RankingStore rankingStore)
 {
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -28,7 +28,7 @@ public class RoomManager(StickerStore stickers)
         Guid.TryParse(request.Headers["X-Media-Token"], out var token)
             && _mediaSessions.TryGetValue(token, out var room) ? room : null;
 
-    private Room? Get(string code) =>
+    internal Room? Get(string code) =>
         _rooms.TryGetValue(Normalize(code), out var room) ? room : null;
 
     public List<RoomPreview> ActiveRooms()
@@ -86,10 +86,9 @@ public class RoomManager(StickerStore stickers)
         return (room, host);
     }
 
-    public (Room Room, Participant Me) JoinRoom(string connectionId, string code, string name)
+    public (Room Room, Participant Me) JoinRoom(string connectionId, Room room, string name)
     {
         name = CleanName(name);
-        var room = Get(code) ?? throw new HubException("Sala não encontrada. Confira o código.");
 
         var me = new Participant
         {
@@ -100,6 +99,7 @@ public class RoomManager(StickerStore stickers)
 
         lock (room.Sync)
         {
+            if (Get(room.Code) != room) throw new HubException("Essa sala foi encerrada.");
             if (room.Participants.Count >= MaxParticipantsPerRoom)
                 throw new HubException("A sala está cheia.");
             room.Participants.Add(me);
@@ -176,9 +176,33 @@ public class RoomManager(StickerStore stickers)
             var message = room.Messages[index];
             if (!room.Participants.Contains(me) || message.AuthorId != me.Id || message.IsNotice)
                 throw new HubException("Você só pode apagar suas próprias mensagens.");
-            var deleted = message with { Text = "", Gif = null, Deleted = true };
+            room.MessageVotes.Remove(id);
+            var deleted = message with { Text = "", Gif = null, Deleted = true, Reactions = null, Revision = message.Revision + 1 };
             room.Messages[index] = deleted;
             return (room.Code, deleted);
+        }
+    }
+
+    public (string Code, ChatMessage Message) ReactToMessage(string connectionId, long id, string emoji)
+    {
+        var (room, me) = Require(connectionId);
+        if (emoji is not ("😂" or "❤️" or "🔥" or "👏" or "👍" or "💀"))
+            throw new HubException("Escolha uma das reações disponíveis.");
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            var index = room.Messages.FindIndex(m => m.Id == id && !m.Deleted && !m.IsNotice);
+            if (index < 0) throw new HubException("Essa mensagem não está disponível.");
+            var message = room.Messages[index];
+            if (!room.MessageVotes.TryGetValue(id, out var votes)) room.MessageVotes[id] = votes = new();
+            if (votes.GetValueOrDefault(me.Id) == emoji) votes.Remove(me.Id);
+            else votes[me.Id] = emoji;
+            var updated = message with {
+                Reactions = votes.Values.CountBy(value => value).ToDictionary(),
+                Revision = message.Revision + 1
+            };
+            room.Messages[index] = updated;
+            return (room.Code, updated);
         }
     }
 
@@ -194,31 +218,55 @@ public class RoomManager(StickerStore stickers)
 
     // ---------- Fila ----------
 
+    public RankedTrack[] Ranking(string connectionId, bool liked, bool weekly = false)
+    {
+        Require(connectionId);
+        return rankingStore.Top(liked, weekly);
+    }
+
+    public Room QueueRanked(string connectionId, string trackId, bool liked, bool weekly = false)
+    {
+        var (room, me) = Require(connectionId);
+        var track = rankingStore.Top(liked, weekly).FirstOrDefault(s => s.Track.Id == trackId)?.Track
+            ?? throw new HubException("A música saiu do ranking.");
+        lock (room.Sync)
+        {
+            var link = new ParsedLink(track.Provider, track.ExternalId, track.Url);
+            var meta = new TrackMetadata(track.Title, track.Author, track.Thumbnail);
+            Enqueue(room, me, NewTrack(link, meta, me));
+        }
+        return room;
+    }
+
     public Room AddTrack(string connectionId, ParsedLink link, TrackMetadata meta)
     {
         var (room, me) = Require(connectionId);
-        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
-
-        var track = NewTrack(link, meta, me);
-
-        lock (room.Sync)
-        {
-            if (room.Queue.Count >= MaxQueue)
-                throw new HubException("A fila está cheia. Espere algumas músicas tocarem.");
-            if (!me.IsHost && room.Queue.Count(t => t.AddedById == me.Id) >= MaxQueuedPerPerson)
-                throw new HubException($"Você já tem {MaxQueuedPerPerson} músicas na fila. Espere algumas tocarem.");
-
-            if (room.Current is null)
-            {
-                room.Current = track;
-                room.SetPosition(0, true);
-            }
-            else
-            {
-                room.Queue.Add(track);
-            }
-        }
+        lock (room.Sync) Enqueue(room, me, NewTrack(link, meta, me));
         return room;
+    }
+
+    private static void Enqueue(Room room, Participant me, Track track)
+    {
+        if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+        Demand(me, nameof(Permissions.AddTracks), "adicionar músicas");
+        if (room.Queue.Count >= MaxQueue)
+            throw new HubException("A fila está cheia. Espere algumas músicas tocarem.");
+        if (!me.IsHost && room.Queue.Count(t => t.AddedById == me.Id) >= MaxQueuedPerPerson)
+            throw new HubException($"Você já tem {MaxQueuedPerPerson} músicas na fila. Espere algumas tocarem.");
+        PlaceTrack(room, me, track);
+    }
+
+    private static void PlaceTrack(Room room, Participant me, Track track)
+    {
+        var priority = room.RouletteWinner == me.Id;
+        if (priority) room.RouletteWinner = null;
+        if (room.Current is null)
+        {
+            room.Current = track;
+            room.SetPosition(0, true);
+        }
+        else if (priority) room.Queue.Insert(0, track);
+        else room.Queue.Add(track);
     }
 
     /// <summary>Confere se a pessoa está numa sala e pode adicionar músicas (usado antes de gastar cota do YouTube).</summary>
@@ -264,13 +312,7 @@ public class RoomManager(StickerStore stickers)
                     break;
                 }
 
-                var track = NewTrack(link, meta, me);
-                if (room.Current is null)
-                {
-                    room.Current = track;
-                    room.SetPosition(0, true);
-                }
-                else room.Queue.Add(track);
+                PlaceTrack(room, me, NewTrack(link, meta, me));
                 added++;
             }
         }
@@ -356,6 +398,72 @@ public class RoomManager(StickerStore stickers)
         return room;
     }
 
+    public Room SetResenha(string connectionId, bool enabled)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode alterar o modo.");
+            room.Resenha = enabled;
+            if (enabled && room.Current is null) StartResenha(room);
+        }
+        return room;
+    }
+
+    public Room Roulette(string connectionId, bool draw)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode sortear.");
+            if (!draw) room.RouletteWinner = null;
+            else
+            {
+                if (room.RouletteWinner != null) throw new HubException("Já há um sorteio em andamento.");
+                if (room.Queue.Count >= MaxQueue) throw new HubException("A fila está cheia.");
+                var eligible = room.Participants.Where(p => p.IsHost || (p.Permissions.AddTracks &&
+                    room.Queue.Count(t => t.AddedById == p.Id) < MaxQueuedPerPerson)).ToArray();
+                room.RouletteWinner = eligible[RandomNumberGenerator.GetInt32(eligible.Length)].Id;
+            }
+        }
+        return room;
+    }
+
+    public Room SetAutoSkipDislikes(string connectionId, bool enabled)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode alterar essa regra.");
+            room.AutoSkipDislikes = enabled;
+            if (Rejected(room)) Advance(room);
+        }
+        return room;
+    }
+
+    private static bool Rejected(Room room) => room.AutoSkipDislikes && room.Current != null
+        && room.Participants.Count > 0
+        && room.Ratings.ActiveDislikes * 10 >= room.Participants.Count * 7;
+
+    public (Room Room, ReactionTotals? Totals, bool Skipped) React(string connectionId, string trackId, int choice)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            if (choice is < -1 or > 1) throw new HubException("Reação inválida.");
+            if (room.Current is not { } track || track.Id != trackId)
+                throw new HubException("Essa música já terminou.");
+            var dj = room.Participants.Find(p => p.Id == track.AddedById)?.Name ?? track.AddedByName;
+            if (!room.Ratings.React(track, me, choice, dj, RankingStore.WeekOf(DateTimeOffset.UtcNow), rankingStore.Record))
+                return (room, null, false);
+            var totals = room.Ratings.Totals(track);
+            var skipped = Rejected(room);
+            if (skipped) Advance(room);
+            return (room, totals, skipped);
+        }
+    }
+
     public Room SetVoting(string connectionId, bool enabled)
     {
         var (room, me) = Require(connectionId);
@@ -379,15 +487,18 @@ public class RoomManager(StickerStore stickers)
             if (room.Current is null || room.Current.Id != trackId)
                 throw new HubException("Essa música já terminou.");
             if (!room.SkipVotes.Add(me.Id)) throw new HubException("Você já votou nesta música.");
+            room.Ratings.Voted(me);
             if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
         }
         return room;
     }
 
-    private static void RemoveVote(Room room, string id)
+    private void RemoveVote(Room room, string id)
     {
+        if (room.RouletteWinner == id) room.RouletteWinner = null;
         room.SkipVotes.Remove(id);
-        if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
+        room.Ratings.Leave(id);
+        if (room.SkipVotes.Count >= room.VotesNeeded || Rejected(room)) Advance(room);
     }
 
     public Room SkipOwnTrack(string connectionId, string trackId)
@@ -437,7 +548,12 @@ public class RoomManager(StickerStore stickers)
         if (!me.IsHost) return null;
         lock (room.Sync)
         {
-            if (room.Current?.Id != trackId) return null;
+            if (room.Current is not { } current || current.Id != trackId) return null;
+            // Alguns players reportam fim imediatamente quando a mídia está bloqueada.
+            if (room.Resenha && current.AddedById.Length == 0 && room.History.Count >= 2 &&
+                room.History.TakeLast(2).All(t => t.AddedById.Length == 0 &&
+                    t.AddedAt > DateTimeOffset.UtcNow.AddSeconds(-15)))
+                room.Resenha = false;
             Advance(room);
         }
         return room;
@@ -466,6 +582,7 @@ public class RoomManager(StickerStore stickers)
             if (target.IsHost) throw new HubException("O host sempre tem todas as permissões.");
             if (!target.Permissions.TrySet(permission, value))
                 throw new HubException("Permissão desconhecida.");
+            if (target.Id == room.RouletteWinner && !target.Permissions.AddTracks) room.RouletteWinner = null;
         }
         return room;
     }
@@ -513,7 +630,11 @@ public class RoomManager(StickerStore stickers)
     private static void RememberMessage(Room room, ChatMessage message)
     {
         room.Messages.Add(message);
-        if (room.Messages.Count > MaxChatMessages) room.Messages.RemoveAt(0);
+        if (room.Messages.Count > MaxChatMessages)
+        {
+            room.MessageVotes.Remove(room.Messages[0].Id);
+            room.Messages.RemoveAt(0);
+        }
     }
 
     public Room SetPhoto(string connectionId, string participantId, ParticipantPhoto? photo)
@@ -540,6 +661,7 @@ public class RoomManager(StickerStore stickers)
             var notice = new ChatMessage(++room.LastMessageId, me.Id, me.Name,
                 $"{me.Name} mudou de nome para {newName}.", null, DateTimeOffset.UtcNow, IsNotice: true);
             me.Name = newName;
+            room.Ratings.RenameDj(me.Id, newName);
             RememberMessage(room, notice);
             return (room, notice);
         }
@@ -555,6 +677,7 @@ public class RoomManager(StickerStore stickers)
             {
                 p.IsHost = false;
                 p.Permissions = room.DefaultPermissions.Clone();
+                if (room.RouletteWinner == p.Id && !p.Permissions.AddTracks) room.RouletteWinner = null;
             }
         }
         next.IsHost = true;
@@ -568,13 +691,41 @@ public class RoomManager(StickerStore stickers)
     private static void AddToHistory(Room room, Track? track)
     {
         if (track is null) return;
+        room.Ratings.EndTrack();
         room.History.Add(track);
         if (room.History.Count > MaxHistory) room.History.RemoveRange(0, room.History.Count - MaxHistory);
     }
 
-    private static void Advance(Room room)
+    private void StartResenha(Room room)
+    {
+        List<RankedSong> top;
+        try { top = rankingStore.Top(true).Select(s => s.Track).ToList(); }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            room.Resenha = false;
+            return;
+        }
+        // Exclui as cinco mais recentes, reduzindo a janela em rankings pequenos.
+        foreach (var recent in room.History.TakeLast(5).Reverse())
+        {
+            if (top.Count <= 1 && recent != room.History[^1]) break;
+            top.RemoveAll(t => t.ExternalId == recent.ExternalId &&
+                (t.Provider == Provider.Spotify) == (recent.Provider == Provider.Spotify));
+        }
+        if (top.Count == 0) return;
+        var song = top[RandomNumberGenerator.GetInt32(top.Count)];
+        room.Current = new Track {
+            Provider = song.Provider, ExternalId = song.ExternalId, Url = song.Url,
+            Title = song.Title, Author = song.Author, Thumbnail = song.Thumbnail,
+            AddedById = "", AddedByName = "Modo Resenha"
+        };
+        room.SetPosition(0, true);
+    }
+
+    private void Advance(Room room)
     {
         room.SkipVotes.Clear();
+        if (Rejected(room)) room.Ratings.Rejected(room.Current!);
         AddToHistory(room, room.Current);
         if (room.Queue.Count > 0)
         {
@@ -586,6 +737,7 @@ public class RoomManager(StickerStore stickers)
         {
             room.Current = null;
             room.SetPosition(0, false);
+            if (room.Resenha && room.Participants.Count > 0) StartResenha(room);
         }
     }
 
