@@ -4,7 +4,7 @@ public record RankedSong(string Id, Provider Provider, string ExternalId, string
     string? Author, string? Thumbnail);
 public record RankedTrack(RankedSong Track, int Likes, int Dislikes);
 public record AwardWinner(string Name, int Points);
-public record RoomAwards(AwardWinner? Dj, AwardWinner? MostDisliked, AwardWinner? MostRejected, AwardWinner? MostSkipVotes);
+public record RoomAwards(AwardWinner? Dj, AwardWinner? MostDisliked, AwardWinner? MostRejected);
 public record ReactionTotals(string? TrackId, long Revision, int Likes, int Dislikes, RoomAwards Awards);
 public record ScoreChange(int Likes, int Dislikes, int Week, int WeekLikes, int WeekDislikes);
 
@@ -17,7 +17,7 @@ public sealed class MusicRatings
     private sealed class Scores(string name)
     {
         public string Name = name;
-        public int Likes, Dislikes, Rejected, Votes;
+        public int Likes, Dislikes, Rejected;
     }
     private long _revision;
     private RoomAwards? _awards;
@@ -36,7 +36,6 @@ public sealed class MusicRatings
         return player;
     }
 
-    public void Voted(Participant voter) => Update(voter.Id, voter.Name).Votes++;
     public void Rejected(Track track)
     {
         if (track.AddedById.Length > 0) Update(track.AddedById, track.AddedByName).Rejected++;
@@ -44,7 +43,7 @@ public sealed class MusicRatings
 
     public ReactionTotals Totals(Track? track) => new(track?.Id, _revision,
         _choices.Values.Count(v => v.Value == 1), ActiveDislikes,
-        _awards ??= new(Leader(s => s.Likes), Leader(s => s.Dislikes), Leader(s => s.Rejected), Leader(s => s.Votes)));
+        _awards ??= new(Leader(s => s.Likes), Leader(s => s.Dislikes), Leader(s => s.Rejected)));
 
     public void EndTrack()
     {

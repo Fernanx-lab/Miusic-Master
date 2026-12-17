@@ -121,7 +121,7 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
             if (left is null) return (room, null, null);
             room.Participants.Remove(left);
             _mediaSessions.TryRemove(left.MediaToken, out _);
-            RemoveVote(room, left.Id);
+            RemoveParticipantFeedback(room, left.Id);
 
             if (room.Participants.Count == 0)
             {
@@ -443,7 +443,7 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
 
     private static bool Rejected(Room room) => room.AutoSkipDislikes && room.Current != null
         && room.Participants.Count > 0
-        && room.Ratings.ActiveDislikes * 10 >= room.Participants.Count * 7;
+        && room.Ratings.ActiveDislikes >= room.DislikesNeeded;
 
     public (Room Room, ReactionTotals? Totals, bool Skipped) React(string connectionId, string trackId, int choice)
     {
@@ -464,41 +464,11 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
         }
     }
 
-    public Room SetVoting(string connectionId, bool enabled)
-    {
-        var (room, me) = Require(connectionId);
-        lock (room.Sync)
-        {
-            if (!room.Participants.Contains(me) || !me.IsHost)
-                throw new HubException("Somente o host pode configurar a votação.");
-            room.VotingEnabled = enabled;
-            if (!enabled) room.SkipVotes.Clear();
-        }
-        return room;
-    }
-
-    public Room VoteSkip(string connectionId, string trackId)
-    {
-        var (room, me) = Require(connectionId);
-        lock (room.Sync)
-        {
-            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
-            if (!room.VotingEnabled) throw new HubException("O host desativou a votação.");
-            if (room.Current is null || room.Current.Id != trackId)
-                throw new HubException("Essa música já terminou.");
-            if (!room.SkipVotes.Add(me.Id)) throw new HubException("Você já votou nesta música.");
-            room.Ratings.Voted(me);
-            if (room.SkipVotes.Count >= room.VotesNeeded) Advance(room);
-        }
-        return room;
-    }
-
-    private void RemoveVote(Room room, string id)
+    private void RemoveParticipantFeedback(Room room, string id)
     {
         if (room.RouletteWinner == id) room.RouletteWinner = null;
-        room.SkipVotes.Remove(id);
         room.Ratings.Leave(id);
-        if (room.SkipVotes.Count >= room.VotesNeeded || Rejected(room)) Advance(room);
+        if (Rejected(room)) Advance(room);
     }
 
     public Room SkipOwnTrack(string connectionId, string trackId)
@@ -533,7 +503,6 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
             var idx = room.Queue.FindIndex(t => t.Id == trackId);
             if (idx < 0) throw new HubException("Música não está mais na fila.");
             AddToHistory(room, room.Current);
-            room.SkipVotes.Clear();
             room.Current = room.Queue[idx];
             room.Queue.RemoveAt(idx);
             room.SetPosition(0, true);
@@ -609,7 +578,7 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
             if (target.Id == me.Id) throw new HubException("Você não pode remover a si mesmo.");
             room.Participants.Remove(target);
             _mediaSessions.TryRemove(target.MediaToken, out _);
-            RemoveVote(room, target.Id);
+            RemoveParticipantFeedback(room, target.Id);
         }
         _connections.TryRemove(target.ConnectionId, out _);
         return (room, target);
@@ -724,7 +693,6 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
 
     private void Advance(Room room)
     {
-        room.SkipVotes.Clear();
         if (Rejected(room)) room.Ratings.Rejected(room.Current!);
         AddToHistory(room, room.Current);
         if (room.Queue.Count > 0)

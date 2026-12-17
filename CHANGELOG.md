@@ -6,6 +6,13 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.3.3 · Pulo por rejeição
+
+- Use 👎 para pedir que a sala pule a música. O contador mostra quantas rejeições faltam para atingir 70% dos participantes ou avisa quando o host desativa a regra.
+- Removidos o voto separado e o título Fiscal da Playlist. O botão ⏭ continua disponível para quem tem permissão ou adicionou a faixa.
+
+---
+
 ## 17/12/2026 · Servidor atualizado da v1.1.3 para a v1.3.2
 
 Imagem `miusicmaster:1.3.2` (commit `3be5133`) · publicada às 14:52

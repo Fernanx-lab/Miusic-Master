@@ -6,20 +6,26 @@ function initRatings() {
 
   function paint() {
     const totals = state.reactions;
+    const hint = $('#dislike-hint');
+    hint.hidden = !trackId;
+    const remaining = state.dislikesNeeded - totals.dislikes;
+    hint.textContent = !state.autoSkipDislikes ? 'Pulo automático desativado pelo host.'
+      : remaining <= 0 ? 'Pulando por rejeição…'
+      : (remaining === 1 ? 'Falta 1' : 'Faltam ' + remaining) +
+        ' 👎 para pular (' + totals.dislikes + ' de ' + state.dislikesNeeded + ' · 70% da sala).';
     like.querySelector('span').textContent = totals.likes;
     dislike.querySelector('span').textContent = totals.dislikes;
     like.setAttribute('aria-label', 'Curtir, ' + totals.likes + ' curtidas');
     dislike.setAttribute('aria-label', 'Não curtir, ' + totals.dislikes + ' dislikes');
     like.setAttribute('aria-pressed', String(choice === 1));
     dislike.setAttribute('aria-pressed', String(choice === -1));
-    const { dj, mostDisliked, mostRejected, mostSkipVotes } = totals.awards;
+    const { dj, mostDisliked, mostRejected } = totals.awards;
     $('#room-dj').hidden = !dj;
     $('#room-dj bdi').textContent = dj?.name || '';
     $('#room-dj span').textContent = dj ? '· ' + dj.points + ' 👍' : '';
     const awards = [
       ['👑 DJ Supremo', dj, 'Curtidas recebidas'],
       ['🍅 Inimigo do Bom Gosto', mostRejected, 'Músicas puladas por rejeição'],
-      ['🧐 Fiscal da Playlist', mostSkipVotes, 'Votos para pular'],
       ['💀 Rei do Dislike', mostDisliked, 'Dislikes recebidos']
     ];
     $('#award-list').replaceChildren(...awards.map(([title, winner, rule]) => {
@@ -57,10 +63,6 @@ function initRatings() {
       ? 'Sua vez! Adicione uma música para tocar a seguir.'
       : winner.name + ' ganhou a roleta e escolhe a próxima música!') : '';
     $('#roulette').textContent = winner ? 'Cancelar sorteio' : '🎰 Girar roleta musical';
-    const hint = $('#dislike-hint');
-    hint.hidden = !trackId || !auto.checked;
-    const needed = Math.ceil(state.participants.length * 7 / 10);
-    hint.textContent = 'Pulo automático com ' + needed + (needed === 1 ? ' dislike' : ' dislikes') + ' (70% da sala).';
     paint();
   }
 

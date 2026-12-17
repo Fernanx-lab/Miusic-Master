@@ -473,24 +473,6 @@ function initRoom() {
     return ownSkip() ? invoke('SkipOwnTrack', state.current.id) : invoke('Skip');
   }
   $('#btn-skip').addEventListener('click', () => skipCurrent()?.catch(() => {}));
-  $('#vote-skip').onclick = async e => {
-    const button = e.currentTarget;
-    if (!state?.current) return;
-    button.disabled = true;
-    try {
-      if (ownSkip()) await skipCurrent();
-      else await invoke('VoteSkip', state.current.id);
-    }
-    catch { button.disabled = false; }
-  };
-  $('#voting-enabled').onchange = async e => {
-    const box = e.currentTarget;
-    box.disabled = true;
-    try { await invoke('SetVoting', box.checked); }
-    catch { box.checked = state?.votingEnabled ?? false; }
-    finally { box.disabled = false; }
-  };
-
   const seek = $('#seek');
   // Um controle desativado pode receber pointerdown sem emitir change.
   // Só suspendemos o relógio quando o valor muda durante um arraste válido.
@@ -654,13 +636,6 @@ function render() {
   $('#btn-skip').disabled = !cur || !(can('skip') || mine);
   $('#btn-skip').title = mine ? 'Pular minha música' : 'Pular';
   $('#controls-hint').hidden = ctrl || mine;
-  $('#voting-enabled').checked = s.votingEnabled;
-  $('#vote-row').hidden = !cur || (!s.votingEnabled && !mine);
-  const voted = s.skipVotes?.includes(myId);
-  $('#vote-skip').disabled = !mine && !!voted;
-  $('#vote-skip').textContent = mine ? 'Pular minha música' : voted ? 'Você já votou' : 'Votar para pular';
-  $('#vote-count').hidden = !s.votingEnabled;
-  $('#vote-count').textContent = `${s.skipVotes.length} de ${s.votesNeeded} ${s.votesNeeded === 1 ? 'voto' : 'votos'}`;
 
   // adicionar
   const add = can('addTracks');
