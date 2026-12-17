@@ -5,7 +5,7 @@ using MiusicMaster.Services;
 
 namespace MiusicMaster.Hubs;
 
-public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger) : Hub
+public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger, RoomEntryGuard guard) : Hub
 {
     // ---------- Entrar / sair ----------
 
@@ -20,9 +20,9 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task<JoinResult> JoinRoom(string code, string name)
     {
-        if (code is null || code.Length > 12) throw new HubException("Sala não encontrada. Confira o código.");
+        var target = guard.Resolve(guard.Browser(Context), () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me) = rooms.JoinRoom(Context.ConnectionId, code, name);
+        var (room, me) = rooms.JoinRoom(Context.ConnectionId, target, name);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("Notice", $"{me.Name} entrou na sala.");
         await Broadcast(room);
@@ -55,6 +55,12 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task SendMessage(string text, string? gif)
     {
         var (code, message) = rooms.SendMessage(Context.ConnectionId, text, gif);
+        await Clients.Group(code).SendAsync("ChatMessage", code, message);
+    }
+
+    public async Task ReactToMessage(long id, string emoji)
+    {
+        var (code, message) = rooms.ReactToMessage(Context.ConnectionId, id, emoji);
         await Clients.Group(code).SendAsync("ChatMessage", code, message);
     }
 
@@ -136,6 +142,33 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task VoteSkip(string trackId) => await Broadcast(rooms.VoteSkip(Context.ConnectionId, trackId));
 
     public async Task SetVoting(bool enabled) => await Broadcast(rooms.SetVoting(Context.ConnectionId, enabled));
+
+    public async Task SetAutoSkipDislikes(bool enabled) =>
+        await Broadcast(rooms.SetAutoSkipDislikes(Context.ConnectionId, enabled));
+
+    public RankedTrack[] Ranking(bool liked) => rooms.Ranking(Context.ConnectionId, liked);
+
+    public RankedTrack[] WeeklyRanking() => rooms.Ranking(Context.ConnectionId, true, true);
+
+    public async Task QueueWeekly(string trackId) =>
+        await Broadcast(rooms.QueueRanked(Context.ConnectionId, trackId, true, true));
+
+    public async Task SetResenha(bool enabled) => await Broadcast(rooms.SetResenha(Context.ConnectionId, enabled));
+
+    public async Task Roulette(bool draw) => await Broadcast(rooms.Roulette(Context.ConnectionId, draw));
+
+    public async Task QueueRanked(string trackId, bool liked) =>
+        await Broadcast(rooms.QueueRanked(Context.ConnectionId, trackId, liked));
+
+    public async Task React(string trackId, int choice)
+    {
+        var (room, totals, skipped) = rooms.React(Context.ConnectionId, trackId, choice);
+        if (totals is null) return;
+        await Clients.Group(room.Code).SendAsync("Reactions", totals, choice);
+        if (!skipped) return;
+        await Broadcast(room);
+        await Clients.Group(room.Code).SendAsync("Notice", "A sala pulou a música por rejeição de pelo menos 70%.");
+    }
 
     public async Task PlayTrack(string trackId) => await Broadcast(rooms.PlayTrack(Context.ConnectionId, trackId));
 

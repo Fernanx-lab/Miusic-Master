@@ -59,8 +59,12 @@ builder.Services
     });
 
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<RoomEntryGuard>();
 builder.Services.AddSingleton<HubRateLimitFilter>();
 builder.Services.AddSingleton<StickerStore>();
+builder.Services.AddSingleton<JamDatabase>();
+builder.Services.AddSingleton<RankingStore>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<YouTubeDataService>(c =>
 {
@@ -93,6 +97,13 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseRateLimiter();
+var entryGuard = app.Services.GetRequiredService<RoomEntryGuard>();
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/hub/negotiate")
+        entryGuard.EnsureCookie(ctx);
+    await next();
+});
 
 // Navegador sempre confere com o servidor se há versão nova (responde 304 rápido se não mudou).
 // Sem isso, depois de uma atualização, cada um continua com o app.js antigo do cache.

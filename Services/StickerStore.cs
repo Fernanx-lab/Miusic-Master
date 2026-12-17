@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using ImageMagick;
 
 namespace MiusicMaster.Services;
@@ -11,16 +10,12 @@ public record Sticker(string Name)
 public class StickerStore
 {
     public const int MaxBytes = 5 * 1024 * 1024;
-    private readonly string _connectionString;
+    private readonly JamDatabase _database;
 
-    public StickerStore(IWebHostEnvironment env, IConfiguration config)
+    public StickerStore(JamDatabase database)
     {
-        var folder = config["StickerDirectory"] ?? Path.Combine(env.ContentRootPath, "data");
-        Directory.CreateDirectory(folder);
-        _connectionString = new SqliteConnectionStringBuilder {
-            DataSource = Path.Combine(folder, "stickers.db")
-        }.ToString();
-        using var db = Open();
+        _database = database;
+        using var db = _database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
             CREATE TABLE IF NOT EXISTS Stickers (
@@ -33,16 +28,9 @@ public class StickerStore
         cmd.ExecuteNonQuery();
     }
 
-    private SqliteConnection Open()
-    {
-        var db = new SqliteConnection(_connectionString);
-        db.Open();
-        return db;
-    }
-
     public List<Sticker> List()
     {
-        using var db = Open();
+        using var db = _database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT Name FROM Stickers ORDER BY Id DESC";
         using var rows = cmd.ExecuteReader();
@@ -55,7 +43,7 @@ public class StickerStore
     {
         const string prefix = "/api/stickers/";
         if (!url.StartsWith(prefix, StringComparison.Ordinal) || url.Length > prefix.Length + 32) return false;
-        using var db = Open();
+        using var db = _database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT 1 FROM Stickers WHERE Name = $name";
         cmd.Parameters.AddWithValue("$name", url[prefix.Length..]);
@@ -64,7 +52,7 @@ public class StickerStore
 
     public IResult Read(string name, HttpResponse response)
     {
-        using var db = Open();
+        using var db = _database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = "SELECT Mime, Content FROM Stickers WHERE Name = $name";
         cmd.Parameters.AddWithValue("$name", name);
@@ -113,7 +101,7 @@ public class StickerStore
         var output = images.ToByteArray(animated ? MagickFormat.Gif : MagickFormat.Png);
         if (output.Length > MaxBytes) throw new InvalidDataException();
 
-        using var db = Open();
+        using var db = _database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
             INSERT INTO Stickers (Name, Mime, Content) VALUES ($name, $mime, $content)

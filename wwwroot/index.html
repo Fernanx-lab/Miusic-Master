@@ -11,7 +11,7 @@
   <script src="install.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 
@@ -144,13 +144,21 @@
         </div>
         <p class="perm-hint" id="controls-hint" hidden>O host controla a reprodução.</p>
         <p class="perm-hint" id="volume-hint" hidden>No Spotify, ajuste o volume no dispositivo.</p>
-        <div id="vote-row" hidden>
-          <button class="btn" id="vote-skip">Votar para pular</button>
-          <span id="vote-count" aria-live="polite"></span>
+        <div class="track-feedback">
+          <div id="reactions" hidden>
+            <button class="btn" id="like" aria-pressed="false" title="Curtir" aria-label="Curtir">👍 <span>0</span></button>
+            <button class="btn" id="dislike" aria-pressed="false" title="Não curtir" aria-label="Não curtir">👎 <span>0</span></button>
+          </div>
+          <div id="vote-row" hidden>
+            <button class="btn" id="vote-skip">Votar para pular</button>
+            <span id="vote-count" aria-live="polite"></span>
+          </div>
         </div>
+        <p class="perm-hint" id="dislike-hint" hidden></p>
       </div>
 
       <div class="card">
+        <div id="roulette-winner" role="status" hidden></div>
         <form id="add-form" class="add-form">
           <input id="add-url" placeholder="Cole um link do YouTube, YouTube Music ou Spotify" autocomplete="off" maxlength="500">
           <button class="btn primary" id="btn-add">Adicionar</button>
@@ -166,12 +174,25 @@
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <h2>Fila</h2>
-          <span class="count" id="queue-count">0</span>
+        <div id="music-lists" role="group" aria-label="Fila e rankings">
+          <button class="btn" aria-pressed="true" data-list="queue">Fila <span class="count" id="queue-count">0</span></button>
+          <button class="btn" aria-pressed="false" data-list="week">🏆 Top da semana</button>
+          <button class="btn" aria-pressed="false" data-list="likes">👍 Mais curtidas</button>
+          <button class="btn" aria-pressed="false" data-list="dislikes">👎 Mais rejeitadas</button>
         </div>
-        <ul id="queue" class="list queue"></ul>
-        <p class="empty-msg" id="queue-empty">Ninguém adicionou nada ainda. Cole um link acima!</p>
+        <details id="awards">
+          <summary>🏅 Títulos da sessão <span id="room-dj" hidden>👑 DJ Supremo · <bdi></bdi> <span></span></span></summary>
+          <ul id="award-list"></ul>
+        </details>
+        <div id="queue-view">
+          <ul id="queue" class="list queue"></ul>
+          <p class="empty-msg" id="resenha-status" hidden></p>
+          <p class="empty-msg" id="queue-empty">Ninguém adicionou nada ainda. Cole um link acima!</p>
+        </div>
+        <div id="ranking-view" hidden>
+          <p class="muted small" id="ranking-info" role="status"></p>
+          <ol class="list" id="ranking"></ol>
+        </div>
       </div>
 
       <div class="card" id="history-card" hidden>
@@ -226,8 +247,14 @@
       </section>
       <div class="card" id="host-panel" hidden>
         <div class="card-head"><h2>👑 Painel do host</h2></div>
+        <label class="toggle"><input type="checkbox" id="resenha"> 🎲 Modo Resenha</label>
+        <p class="muted small">Quando a fila acabar, sorteia uma das 15 mais curtidas.</p>
+        <button class="btn" id="roulette">🎰 Girar roleta musical</button>
+        <p class="muted small">A primeira música que a pessoa sorteada adicionar vai para o início da fila.</p>
         <label class="toggle"><input type="checkbox" id="voting-enabled"> Permitir votação para pular músicas</label>
         <p class="muted small">A música muda quando mais da metade da sala votar.</p>
+        <label class="toggle"><input type="checkbox" id="auto-dislikes"> Pular com 70% de dislikes</label>
+        <p class="muted small">Considera apenas quem está na sala, independentemente da votação.</p>
         <p class="muted">Permissões padrão para quem entrar:</p>
         <div id="default-perms" class="perm-grid"></div>
         <p class="muted small">Para ajustar uma pessoa específica, use os interruptores na lista de participantes.</p>
@@ -305,8 +332,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js?v=15"></script>
-<script src="chat.js?v=11"></script>
+<script src="chat.js?v=22"></script>
 <script src="photos.js?v=15"></script>
-<script src="app.js?v=19"></script>
+<script src="ratings.js?v=22"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

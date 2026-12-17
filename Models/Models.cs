@@ -84,6 +84,11 @@ public class Track
 
 public class Room
 {
+    public MusicRatings Ratings { get; } = new();
+    public bool AutoSkipDislikes { get; set; } = true;
+    public bool Resenha { get; set; }
+    public string? RouletteWinner { get; set; }
+    public Dictionary<long, Dictionary<string, string>> MessageVotes { get; } = new();
     public List<ChatMessage> Messages { get; } = [];
     public bool VotingEnabled { get; set; } = true;
     public HashSet<string> SkipVotes { get; } = [];
@@ -124,7 +129,8 @@ public class Room
         Current,
         IsPlaying,
         CurrentPosition(),
-        DefaultPermissions.Clone(), VotingEnabled, SkipVotes.ToArray(), VotesNeeded);
+        DefaultPermissions.Clone(), VotingEnabled, SkipVotes.ToArray(), VotesNeeded,
+        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner);
 }
 
 // Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
@@ -143,10 +149,11 @@ public record RoomState(
     Track? Current,
     bool IsPlaying,
     double Position,
-    Permissions DefaultPermissions, bool VotingEnabled, string[] SkipVotes, int VotesNeeded);
+    Permissions DefaultPermissions, bool VotingEnabled, string[] SkipVotes, int VotesNeeded,
+    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner);
 
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
-    bool IsNotice = false, bool Deleted = false);
+    bool IsNotice = false, bool Deleted = false, Dictionary<string, int>? Reactions = null, int Revision = 0);
 public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages, Guid MediaToken);
 
 /// <summary>Resultado da importação de playlist: quantas entraram, quantas a playlist tinha e por que parou.</summary>

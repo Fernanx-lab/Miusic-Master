@@ -8,6 +8,14 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ## Em desenvolvimento
 
+- 🔒 **Proteção do código da sala** após cinco erros, a entrada fica pausada por 30 segundos. O aviso mostra quanto esperar, e a pausa aumenta se os erros continuarem.
+- 🎲 **Modo Resenha** sorteia uma das mais curtidas quando acaba a fila.
+- 🏆 **Top da semana** mostra as 15 músicas com mais curtidas desde segunda-feira, à meia-noite de Brasília.
+- 🎰 **Roleta musical** dá prioridade à próxima música de um participante sorteado.
+- 😂 **Reações no chat** permitem reagir a mensagens, GIFs e figurinhas.
+- 🏅 **Títulos da sessão** destacam o DJ Supremo, o Inimigo do Bom Gosto, o Fiscal da Playlist e o Rei do Dislike.
+- A sala ganhou reações na música atual e destaque de DJ. O ranking geral mantém as pontuações de todas as salas no SQLite e mostra até 15 músicas por categoria. Cada faixa pode voltar à fila.
+- Por padrão, a música avança com 70% de dislikes. O host pode desligar essa regra separadamente da votação.
 - A barra de progresso e o tempo decorrido continuam atualizando após clicar na barra sem permissão de controle ou trocar de faixa.
 - Quando alguém sai, o chat exibe “Fulano abandonou os coleguinhas” com o apelido da pessoa.
 - Quem adicionou a música atual pode pulá-la sem esperar pelos votos, mesmo com a votação desativada.

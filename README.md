@@ -39,7 +39,7 @@ docker compose up -d --build
 - Para publicar a v1.1.3, aguarde as salas ficarem vazias. Versões sem a lista pública precisam de confirmação de quem administra o servidor. Depois da troca, peça a quem manteve uma aba antiga aberta para recarregar antes de criar ou entrar em uma sala. A interface antiga ainda pode mostrar o código na URL.
 - Antes de publicar uma nova versão, incremente o número em `wwwroot/version.json` (por exemplo, de `1.0.0` para `1.0.1`) e reconstrua a imagem. Reiniciar a mesma versão mantém o botão desativado.
 - A entrada e a sala exibem a versão da aba. A jam verifica se há uma versão maior a cada minuto com a página visível, ao voltar à aba e ao reconectar. Clique em **Atualizar** para recarregar ou continue usando a interface atual. Reabrir ou recarregar a página também carrega a versão publicada.
-- As figurinhas ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
+- As figurinhas e o ranking geral ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
 - O contêiner volta sozinho depois de reiniciar o PC, desde que o Docker Desktop abra junto com o Windows.
 - Se outro PC não conseguir abrir, libere a porta no firewall do Windows (PowerShell como administrador):
   `New-NetFirewallRule -DisplayName "MiusicMaster 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Any`
@@ -73,7 +73,7 @@ O navegador recorta e reduz imagens estáticas antes de enviar. A figurinha salv
 
 A galeria é pública para quem acessa esta instalação. Não há contas, vínculo com o apelido ou exclusão pela interface.
 
-Somente a galeria fica no SQLite, em `data/stickers.db`. O arquivo é criado automaticamente. Para mudar a pasta, configure `StickerDirectory`. No Docker Compose, o volume `stickers` mantém os dados em `/app/data` entre recriações do contêiner. Preserve esse volume ao atualizar.
+A galeria e o ranking geral usam o mesmo SQLite em `data/stickers.db`. O aplicativo cria as tabelas automaticamente. Para mudar a pasta, configure `StickerDirectory`. No Docker Compose, o volume `stickers` mantém os dados em `/app/data` entre recriações do contêiner. Preserve esse volume ao atualizar.
 
 ## Como funciona
 
@@ -90,6 +90,24 @@ Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair
 Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte central e clique em **Salvar**. Clique no nome ou na miniatura de alguém com foto para ampliá-la. A foto é estática, tem até 320 × 320 pixels e 48 KB e fica apenas na memória durante a participação na sala. Ao sair, a foto é descartada. O navegador tenta restaurá-la em reconexões automáticas.
 
 ### Permissões
+
+**Reações** · Use 👍 ou 👎 na música atual. Clique novamente para retirar ou escolha a outra reação para trocar. As outras pessoas veem os totais e o emoji, sem o nome de quem reagiu. O placar ao vivo considera os participantes conectados e zera a cada reprodução.
+
+**Ranking geral** · Ao lado de **Fila**, abra **Mais curtidas** ou **Mais rejeitadas**. Cada lista mostra até 15 músicas com pelo menos uma reação daquele tipo, em ordem decrescente. A mesma música pode aparecer nas duas. O ranking soma reações de todas as salas e sobrevive ao encerramento delas. Em empate, vem primeiro a faixa cadastrada antes no ranking. **Colocar na fila** usa as permissões e os limites normais e atribui a nova inclusão a quem clicou.
+
+Cada reação atualiza os totais no SQLite. Trocar ou retirar uma reação corrige os totais. O ranking grava apenas os dados da faixa e os contadores, sem apelidos, identificadores de participantes ou códigos de sala. Os participantes de outras salas também podem ver as músicas que aparecem no ranking. O destaque **DJ da sala** considera apenas as curtidas recebidas durante a sessão atual e desaparece quando todos saem.
+
+**Top da semana** · Mostra as 15 músicas com mais curtidas em todas as salas desde segunda-feira às 00h de Brasília. A semana começa do zero sem alterar o ranking geral. Só entram reações feitas após a instalação desta versão. A opção **Colocar na fila** também funciona aqui.
+
+**Modo Resenha** · O host pode ativar o sorteio automático no painel. Quando a fila termina, a sala escolhe uma das 15 mais curtidas do ranking geral. Evita até cinco faixas recentes, conforme o tamanho do ranking, e nunca repete a última de imediato. Se não houver outra opção, a sala aguarda uma inclusão manual. Desligar o modo preserva a música atual. Faixas automáticas não dão títulos a ninguém.
+
+**Roleta musical** · O host sorteia uma pessoa com permissão e espaço para adicionar músicas, incluindo o próprio host. A próxima inclusão dessa pessoa passa à frente da fila sem interromper a reprodução. Em playlists, só a primeira faixa ganha prioridade. O host pode cancelar o sorteio. Se a pessoa sair ou perder a permissão, a prioridade expira.
+
+**Reações no chat** · Use o botão ☺+ para escolher um emoji em mensagens, GIFs e figurinhas. Escolha outro para trocar ou repita o mesmo para retirar. A sala vê os totais. Apagar a mensagem também remove as reações.
+
+**Títulos da sessão** · Abra a seção abaixo das abas da fila para acompanhar quem lidera em curtidas recebidas (DJ Supremo), músicas puladas automaticamente por rejeição (Inimigo do Bom Gosto), votos para pular (Fiscal da Playlist) e dislikes recebidos (Rei do Dislike). O placar fica na memória da sala.
+
+**Pulo automático** · Ativo por padrão. A música avança quando pelo menos 70% dos participantes presentes dão 👎. Por exemplo, 3 de 4 ou 7 de 10. O host pode desativar essa regra no painel sem alterar a votação manual.
 
 **Pular minha música** permite avançar sem votação quando a faixa atual foi adicionada por você durante a mesma participação na sala. Também funciona pelo botão ⏭, mesmo com a votação desativada. Mudar de apelido mantém essa opção. Sair e entrar novamente cria uma nova participação.
 
@@ -133,6 +151,7 @@ Abaixo do player, cada pessoa pode ajustar o volume de 0 a 100% ou silenciar o p
 
 ### Proteções contra abuso
 
+- **Por navegador**, o servidor pausa a entrada após 5 códigos incorretos por 30 segundos, após 10 por 2 minutos, após 15 por 10 minutos e a partir de 20 por 30 minutos a cada novo erro. Tentar durante a pausa não prolonga o prazo. A contagem expira após uma hora sem erros ou ao reiniciar o servidor. Um cookie anônimo válido por um dia identifica o navegador entre abas e reconexões. Outros perfis e navegadores têm contagens separadas, mesmo no mesmo IP.
 - **Por conexão** (vale em qualquer lugar): até ~4 ações por segundo, até 5 músicas seguidas (depois 1 a cada 5 s) e até 5 entradas em sala seguidas. Quem passa do limite recebe um aviso "Calma!"; quem insiste 60 vezes seguidas é desconectado.
 - **Por sala**: até 50 participantes, 200 músicas na fila e 15 músicas na fila por pessoa (o host não tem esse limite). No servidor todo, até 100 salas.
 - **Por IP** (seção `Seguranca` do `appsettings.json`) há limites de conexões abertas e requisições por minuto. No Docker Desktop todo mundo chega com o mesmo IP, por isso o `docker-compose.yml` usa valores mais folgados.
@@ -154,6 +173,7 @@ Services/MusicLinkParser.cs     – reconhece links e playlists do YouTube / YT 
 Services/MetadataService.cs     – título/thumbnail via oEmbed (sem chave de API)
 Services/YouTubeDataService.cs  – busca por nome e leitura de playlists (YouTube Data API)
 Services/StickerStore.cs        – figurinhas no SQLite (data/stickers.db)
+Services/RankingStore.cs        – pontuação geral das músicas no mesmo SQLite
 Services/StickerEndpoints.cs    – rotas /api/stickers (listar, ler, criar)
 wwwroot/index.html, style.css   – página e visual
 wwwroot/app.js                  – conexão, sala, fila, players, volume, busca e votação para pular
@@ -171,4 +191,4 @@ wwwroot/gifs/                   – as seis reações prontas do chat
 - Vídeos com incorporação bloqueada pelo dono são pulados automaticamente.
 - **Abra a jam pelo nome do PC, não pelo IP.** O YouTube recusa músicas de gravadora (erro 150, comum no YouTube Music) quando a página é aberta por um IP como `http://192.168.1.204:8080`; pelo nome (`http://nome-do-pc:8080`) elas tocam. Defina o endereço em `UrlPreferida` (no `docker-compose.yml`, variável `URL_PREFERIDA`): quem abrir pelo IP é levado para ele, ou vê um aviso com o link quando o navegador não consegue confirmar o endereço.
 - Navegadores exigem um clique para liberar áudio; o botão "Entrar na jam" cuida disso.
-- Salas vivem em memória. Reiniciar o servidor encerra as salas, mas preserva as figurinhas. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).
+- Salas vivem em memória. Reiniciar o servidor encerra as salas, mas preserva as figurinhas e o ranking geral. Quedas de conexão fazem o cliente reentrar na sala com o mesmo nome (o host pode mudar nesse intervalo).
