@@ -6,26 +6,99 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
-## Em desenvolvimento
+## 17/12/2026 · Servidor atualizado da v1.1.3 para a v1.3.2
 
-- 💬 O campo de mensagem cresce até seis linhas. Enter envia, Shift + Enter quebra a linha e um único botão abre GIFs e figurinhas.
-- 🔒 **Proteção do código da sala** após cinco erros, a entrada fica pausada por 30 segundos. O aviso mostra quanto esperar, e a pausa aumenta se os erros continuarem.
-- 🎲 **Modo Resenha** sorteia uma das mais curtidas quando acaba a fila.
-- 🏆 **Top da semana** mostra as 15 músicas com mais curtidas desde segunda-feira, à meia-noite de Brasília.
-- 🎰 **Roleta musical** dá prioridade à próxima música de um participante sorteado.
-- 😂 **Reações no chat** permitem reagir a mensagens, GIFs e figurinhas.
-- 🏅 **Títulos da sessão** destacam o DJ Supremo, o Inimigo do Bom Gosto, o Fiscal da Playlist e o Rei do Dislike.
-- A sala ganhou reações na música atual e destaque de DJ. O ranking geral mantém as pontuações de todas as salas no SQLite e mostra até 15 músicas por categoria. Cada faixa pode voltar à fila.
-- Por padrão, a música avança com 70% de dislikes. O host pode desligar essa regra separadamente da votação.
-- A barra de progresso e o tempo decorrido continuam atualizando após clicar na barra sem permissão de controle ou trocar de faixa.
-- Quando alguém sai, o chat exibe “Fulano abandonou os coleguinhas” com o apelido da pessoa.
-- Quem adicionou a música atual pode pulá-la sem esperar pelos votos, mesmo com a votação desativada.
+Imagem `miusicmaster:1.3.2` (commit `3be5133`) · publicada às 14:52
+
+- A jam da rede passou da **v1.1.3** direto para a **v1.3.2**. As versões 1.1.6 e 1.3.1 não chegaram a rodar sozinhas no servidor; tudo o que elas trazem entrou junto nesta troca.
+- A troca seguiu o roteiro de [Atualizar o servidor](README.md#atualizar-o-servidor): backup do banco, imagem nova construída sem parar a jam, teste na porta 8081 com uma cópia do banco num volume separado e troca no fim de uma música.
+- A sala aberta na hora foi encerrada, porque as salas ficam na memória. Quem estava nela precisou criar a sala de novo.
+- Endereço, porta, `.env` e volume `stickers` continuaram os mesmos. As 34 figurinhas foram preservadas, e o banco ganhou as tabelas do ranking (`MusicScores` e `WeeklyScores`).
+- A imagem anterior ficou guardada como `miusicmaster:rollback-1.1.3-20261217`. A v1.1.3 ignora as tabelas novas, então voltar para ela não exige mexer no banco.
+
+---
+
+## 17/12/2026 · v1.3.2 · Campo de chat expansível e botão único para GIFs e figurinhas (PR #8, João Daniel)
+
+Commit `e783f52` · merge `3be5133`
+
+- 💬 O campo de mensagem cresce com o texto até seis linhas e depois rola por dentro, inclusive em palavras longas sem espaço.
+- **Enter** envia e **Shift + Enter** quebra a linha. As quebras aparecem no histórico.
+- Um único botão, **GIFs e figurinhas**, abre as duas abas. O seletor acompanha a altura do campo.
+- O limite continua em 500 caracteres.
+
+---
+
+## 17/12/2026 · v1.3.1 · Rankings, reações, novos modos de sala e proteção do código de entrada (PR #7, João Daniel)
+
+Commit `d146c94` · merge `50264cf`
+
+**Para quem usa**
+- 👍 👎 **Reações na música atual**, com placar ao vivo e destaque de **DJ da sala** para quem recebe mais curtidas na sessão.
+- **Ranking geral** com as 15 músicas mais curtidas e as 15 mais rejeitadas de todas as salas. Cada faixa pode voltar à fila pelo botão **Colocar na fila**.
+- 🏆 **Top da semana** com as 15 mais curtidas desde segunda-feira, à meia-noite de Brasília.
+- **Pulo automático:** a música avança quando 70% dos presentes dão 👎. Começa ligado, e o host pode desligar sem mexer na votação para pular.
+- 🎲 **Modo Resenha:** quando a fila acaba, a sala sorteia uma das 15 mais curtidas.
+- 🎰 **Roleta musical:** o host sorteia uma pessoa, e a próxima música dela passa à frente da fila.
+- 😂 **Reações no chat** em mensagens, GIFs e figurinhas.
+- 🏅 **Títulos da sessão:** DJ Supremo, Inimigo do Bom Gosto, Fiscal da Playlist e Rei do Dislike.
+- 🔒 **Proteção do código da sala:** depois de cinco códigos errados, a entrada fica pausada por 30 segundos. O aviso mostra quanto falta, e a pausa aumenta se os erros continuarem.
+
+**Para quem cuida do servidor**
+- O ranking fica no mesmo SQLite das figurinhas (`data/stickers.db`, volume `stickers`), em tabelas criadas sozinhas na primeira execução. Ele guarda só a faixa e os contadores, sem apelidos nem códigos de sala. **Preserve o volume.**
+- O Top da semana só conta reações feitas depois desta versão.
+- A pausa por erro de código usa um cookie anônimo válido por um dia para reconhecer o navegador. A contagem fica na memória e zera quando o servidor reinicia. Perfis ou navegadores diferentes têm contagens separadas, mesmo no mesmo IP.
+
+---
+
+## 17/12/2026 · v1.1.6 · Barra de progresso, pular a própria música e aviso de saída (PR #6, João Daniel)
+
+Commit `27c7677` · merge `e433946`
+
+- **Correção:** o tempo e a barra de progresso congelavam depois de clicar na barra sem permissão de controle. Agora voltam a acompanhar a faixa ao soltar a barra ou trocar de música. A correção vale quando a aba carrega a nova versão.
+- **Pular minha música:** quem adicionou a faixa atual pode pulá-la sem esperar votos, mesmo com a votação desligada. O servidor confere a pessoa e a faixa, para que um clique atrasado não pule a música seguinte.
+- Quando alguém sai ou fecha a aba, o chat mostra “Fulano abandonou os coleguinhas” com o apelido atual. A expulsão continua com o aviso próprio.
+
+---
+
+## 16/12/2026 · v1.1.3 · Salas ativas na entrada e convite só pelo código (PR #5, João Daniel)
+
+Commit `85e22ae` · merge `7137716`
+
+**Para quem usa**
+- A tela de entrada mostra as **salas ativas**, com o total de pessoas e a música atual com miniatura e estado. Apelidos e fotos só aparecem dentro da sala.
+- O convite é feito por **Copiar código**. O código saiu das URLs, e links antigos abrem a entrada sem preencher o código.
 - O campo de mensagem do chat ficou maior no computador e no celular.
-- A tela de entrada mostra as salas ativas, o total de pessoas e a música atual com miniatura. Os participantes só são identificados dentro da sala.
-- A entrada exige o código compartilhado por um participante. O aplicativo deixou de incluir o código em URLs e nos registros de criação de sala e importação de playlist. Fotos e envio de figurinhas usam uma credencial temporária individual.
-- A versão aparece na entrada e na sala. O botão **Atualizar** fica ativo quando há uma versão mais recente e substitui o recarregamento automático.
-- Cada participante pode minimizar o vídeo do YouTube sem interromper a música. O navegador lembra a escolha.
-- O botão **Instalar no PC** abre a instalação da PWA ou mostra as instruções para o navegador.
+
+**Para quem cuida do servidor**
+- Nova rota pública `GET /api/rooms` com a prévia das salas. Ela não devolve códigos, nomes nem fotos e serve para conferir se há salas abertas antes de uma atualização (`[]` quando não há nenhuma).
+- O código da sala deixou de aparecer nos registros de criação de sala e de importação de playlist.
+- Fotos e envio de figurinhas usam uma credencial temporária de cada participante, revogada quando a pessoa sai ou é removida.
+- Depois da troca para esta versão, quem ficou com uma aba antiga aberta precisa recarregar antes de criar ou entrar em uma sala.
+- Publicada no servidor em 16/12/2026.
+
+---
+
+## 15/12/2026 · v1.0.0 · Versão na tela e atualização opcional (PR #4, João Daniel)
+
+Commit `3dde64e` · merge `38e54be`
+
+- A versão da interface aparece na entrada e na sala.
+- O botão **Atualizar** fica ativo quando o servidor tem uma versão mais nova. A jam confere a cada minuto com a aba visível, ao voltar para a aba e ao reconectar.
+- A página não recarrega mais sozinha depois de uma atualização: cada pessoa escolhe quando atualizar.
+- **Para quem cuida do servidor:** antes de publicar, aumente o número em `wwwroot/version.json`. Sem isso, o botão **Atualizar** não acende.
+
+---
+
+## 15/12/2026 · Vídeo compacto e instalação como app (PR #3, João Daniel)
+
+Commit `0643206` · merge `cc92ac3`
+
+- **Minimizar vídeo:** cada pessoa pode encolher o vídeo do YouTube sem interromper a música. O navegador lembra a escolha.
+- **Instalar no PC:** o botão abre a instalação da jam como app (PWA) ou mostra como instalar pelo menu do navegador. Sem conexão com o servidor, aparece uma tela para tentar de novo.
+- **Para quem cuida do servidor:** o navegador só oferece a instalação em HTTPS ou em `localhost`. Pela rede em HTTP, o botão mostra as instruções. Um acesso por HTTPS não é mais redirecionado para HTTP.
+
+---
 
 ## 15/12/2026 · Fotos, votação para pular e mais recursos no chat (PR #2, João Daniel)
 

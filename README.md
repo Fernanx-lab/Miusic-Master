@@ -28,15 +28,16 @@ Abra a página no Chrome ou Edge e clique em **Instalar no PC**. Para que o nave
 
 A jam da rede roda em Docker no PC `dev-fernando-pe`, na porta 8080. Endereço para divulgar: **http://dev-fernando-pe:8080**. Abra sempre pelo nome do PC, não pelo IP (veja [Limitações conhecidas](#limitações-conhecidas)).
 
-Subir ou atualizar, na pasta do projeto:
+Subir pela primeira vez, na pasta do projeto:
 
 ```bash
 git pull
 docker compose up -d --build
 ```
 
+Para atualizar uma jam que já está no ar, siga [Atualizar o servidor](#atualizar-o-servidor): esse comando também funciona, mas substitui a imagem anterior e encerra as salas abertas sem aviso.
+
 - Recriar o contêiner **encerra as salas abertas**. A atualização da interface é opcional enquanto a aba estiver aberta. Todos usam o mesmo servidor.
-- Para publicar a v1.1.3, aguarde as salas ficarem vazias. Versões sem a lista pública precisam de confirmação de quem administra o servidor. Depois da troca, peça a quem manteve uma aba antiga aberta para recarregar antes de criar ou entrar em uma sala. A interface antiga ainda pode mostrar o código na URL.
 - Antes de publicar uma nova versão, incremente o número em `wwwroot/version.json` (por exemplo, de `1.0.0` para `1.0.1`) e reconstrua a imagem. Reiniciar a mesma versão mantém o botão desativado.
 - A entrada e a sala exibem a versão da aba. A jam verifica se há uma versão maior a cada minuto com a página visível, ao voltar à aba e ao reconectar. Clique em **Atualizar** para recarregar ou continue usando a interface atual. Reabrir ou recarregar a página também carrega a versão publicada.
 - As figurinhas e o ranking geral ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
@@ -56,6 +57,70 @@ Segredos e ajustes do servidor ficam no arquivo `.env`, na pasta do projeto. Ele
 | `PORT` | Porta publicada pelo Docker. Padrão: `8080`. |
 
 Depois de mudar o `.env`, rode `docker compose up -d` de novo.
+
+### Atualizar o servidor
+
+Roteiro usado na troca da v1.1.3 para a v1.3.2. A jam continua no ar até o passo 5. Os comandos são para o PowerShell, na pasta do projeto; troque `1.3.2` pela versão de `wwwroot/version.json` e `1.1.3` pela versão que está no ar.
+
+1. **Backup do banco** (figurinhas e ranking) e da configuração:
+
+   ```powershell
+   $bk = "D:\MiusicMaster-backups\antes-1.3.2-$(Get-Date -Format yyyyMMdd-HHmm)"
+   New-Item -ItemType Directory $bk
+   docker cp miusicmaster:/app/data/stickers.db "$bk\stickers.db"
+   Copy-Item .env, docker-compose.yml, appsettings.json $bk
+   ```
+
+2. **Guardar a imagem atual** para poder voltar atrás:
+
+   ```powershell
+   docker tag miusicmaster:latest miusicmaster:rollback-1.1.3
+   ```
+
+3. **Construir a nova imagem** sem tocar no contêiner que está no ar:
+
+   ```powershell
+   git pull
+   docker build -t miusicmaster:1.3.2 .
+   ```
+
+4. **Testar na porta 8081** com uma cópia do banco num volume separado. `UrlPreferida` vazio evita que a página de teste leve para o endereço oficial:
+
+   ```powershell
+   docker volume create miusicmaster_stickers_teste
+   docker run --rm -v miusicmaster_stickers_teste:/app/data -v "${bk}:/bk:ro" --entrypoint sh miusicmaster:1.3.2 -c "cp /bk/stickers.db /app/data/"
+   docker run -d --name miusicmaster-teste -p 8081:8080 -v miusicmaster_stickers_teste:/app/data -e UrlPreferida= miusicmaster:1.3.2
+   ```
+
+   Abra `http://localhost:8081`, confira a versão no rodapé, crie uma sala e mande uma figurinha no chat. Depois, pare o teste com `docker stop miusicmaster-teste`.
+
+5. **Conferir se há salas abertas.** A troca encerra todas elas:
+
+   ```powershell
+   curl.exe -s http://localhost:8080/api/rooms
+   ```
+
+   `[]` quer dizer que não há ninguém. Se houver sala, combine o horário com quem está nela ou espere a música acabar.
+
+6. **Trocar**, mantendo `.env`, porta e volume:
+
+   ```powershell
+   docker tag miusicmaster:1.3.2 miusicmaster:latest
+   docker compose up -d --no-build
+   ```
+
+7. **Validar:** `http://dev-fernando-pe:8080/version.json` mostra a versão nova, `/api/stickers/` lista as figurinhas e uma sala nova conecta e recebe mensagens no chat.
+
+**Voltar para a versão anterior**, se algo der errado:
+
+```powershell
+docker tag miusicmaster:rollback-1.1.3 miusicmaster:latest
+docker compose up -d --no-build
+```
+
+Versões novas só acrescentam tabelas ao `stickers.db`, e as antigas ignoram o que não conhecem, então o banco não precisa voltar. Se precisar restaurar o backup, pare o contêiner com `docker stop miusicmaster` e copie o arquivo de volta com `docker cp "$bk\stickers.db" miusicmaster:/app/data/stickers.db` antes de ligar de novo com `docker start miusicmaster`.
+
+Não apague as imagens `rollback-*` nem o volume de teste sem necessidade. Nunca use `docker compose down -v`.
 
 ## Chat da sala
 
@@ -172,15 +237,22 @@ Services/HubRateLimitFilter.cs  – limite de chamadas por conexão e de conexõ
 Services/MusicLinkParser.cs     – reconhece links e playlists do YouTube / YT Music / Spotify
 Services/MetadataService.cs     – título/thumbnail via oEmbed (sem chave de API)
 Services/YouTubeDataService.cs  – busca por nome e leitura de playlists (YouTube Data API)
-Services/StickerStore.cs        – figurinhas no SQLite (data/stickers.db)
-Services/RankingStore.cs        – pontuação geral das músicas no mesmo SQLite
+Models/MusicRatings.cs          – reações da música atual, placar e títulos da sessão
+Services/JamDatabase.cs         – conexão com o SQLite compartilhado (data/stickers.db)
+Services/StickerStore.cs        – figurinhas no SQLite
+Services/RankingStore.cs        – ranking geral e top da semana no mesmo SQLite
 Services/StickerEndpoints.cs    – rotas /api/stickers (listar, ler, criar)
+Services/RoomEntryGuard.cs      – pausa progressiva após códigos de sala errados (cookie anônimo)
 wwwroot/index.html, style.css   – página e visual
 wwwroot/app.js                  – conexão, sala, fila, players, volume, busca e votação para pular
-wwwroot/chat.js                 – chat, GIFs e apagar mensagens
+wwwroot/chat.js                 – chat, GIFs, figurinhas, reações e apagar mensagens
+wwwroot/ratings.js              – reações na música, rankings, top da semana, Resenha e roleta
 wwwroot/stickers.js             – galeria e criação de figurinhas
 wwwroot/sticker-resize.js       – redução de imagens/animações no navegador (usa vendor/gifenc)
 wwwroot/photos.js               – foto de perfil temporária
+wwwroot/install.js, sw.js       – instalação como app (PWA) e tela sem conexão
+wwwroot/manifest.webmanifest    – nome e ícones do app instalado
+wwwroot/version.json            – versão publicada; aumente antes de cada atualização
 wwwroot/gifs/                   – as seis reações prontas do chat
 ```
 
