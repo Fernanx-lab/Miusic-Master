@@ -24,7 +24,21 @@ function initChat() {
   ];
   let key = '', timer, request, selected = null;
   let stickers = [], stickerMode = false, shortcut = '';
-  const stickerToggle = $('#sticker-toggle');
+  function fitDraft() {
+    if (CSS.supports('field-sizing', 'content')) return;
+    input.style.height = 'auto';
+    input.style.height = (input.scrollHeight + 2) + 'px';
+  }
+  let formWidth = 0;
+  new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    if (!width) return;
+    card.style.setProperty('--draft-height', height + 'px');
+    if (width !== formWidth) {
+      formWidth = width;
+      fitDraft();
+    }
+  }).observe(form);
   const closeCreator = initStickerCreator(sticker => {
     stickerAdded(sticker);
     selectMedia(sticker.url, ':' + sticker.name + ':');
@@ -190,6 +204,7 @@ function initChat() {
     }
     if (m.text) {
       const body = document.createElement('div');
+      body.className = 'message-text';
       body.textContent = m.text;
       row.append(body);
     }
@@ -248,6 +263,7 @@ function initChat() {
     image.title = title;
     $('#gif-change span').textContent = url.startsWith('/api/stickers/') ? 'Trocar figurinha' : 'Trocar GIF';
     if (shortcut && input.value.endsWith(shortcut)) input.value = input.value.slice(0, -shortcut.length);
+    fitDraft();
     preview.hidden = false;
     showPicker(false);
     input.focus();
@@ -335,8 +351,7 @@ function initChat() {
     stickerMode = showStickers;
     shortcut = token;
     picker.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open && !stickerMode));
-    stickerToggle.setAttribute('aria-expanded', String(open && stickerMode));
+    toggle.setAttribute('aria-expanded', String(open));
     $('#tab-gifs').setAttribute('aria-pressed', String(!stickerMode));
     $('#tab-stickers').setAttribute('aria-pressed', String(stickerMode));
     $('#sticker-add').hidden = !stickerMode;
@@ -365,11 +380,11 @@ function initChat() {
     e.preventDefault();
     selectMedia(url, 'GIF do Tenor');
   });
-  toggle.onclick = () => showPicker(picker.hidden || stickerMode);
-  stickerToggle.onclick = () => showPicker(picker.hidden || !stickerMode, true);
+  toggle.onclick = () => showPicker(picker.hidden);
   $('#tab-gifs').onclick = () => showPicker(true);
   $('#tab-stickers').onclick = () => showPicker(true, true);
   input.oninput = () => {
+    fitDraft();
     const complete = input.value.match(/(?:^|\s):([a-z0-9_-]{1,32}):$/i);
     const exact = complete && stickers.find(item => item.name === complete[1].toLowerCase());
     if (exact) {
@@ -383,9 +398,12 @@ function initChat() {
   };
   input.onkeydown = e => {
     if (e.key === 'Escape') showPicker(false);
-    if (e.key === 'Enter' && shortcut && grid.firstElementChild) {
-      e.preventDefault();
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    if (shortcut && grid.firstElementChild) {
       grid.firstElementChild.click();
+    } else if (!e.repeat) {
+      form.requestSubmit();
     }
   };
   picker.onkeydown = e => {
@@ -409,6 +427,7 @@ function initChat() {
       await invoke('SendMessage', draft, gif);
       if (myId !== sender) return;
       if (input.value === draft) input.value = '';
+      fitDraft();
       if (selected === gif) resetDraft();
       input.focus();
     } catch { /* invoke já exibiu o erro */ }
@@ -424,6 +443,7 @@ function initChat() {
     pending = [];
     log.replaceChildren();
     input.value = '';
+    fitDraft();
     resetDraft();
   }
   return {beginJoin() { joining = true; pending = []; }, join, receive, clear, stickerAdded};

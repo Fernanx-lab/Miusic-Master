@@ -59,7 +59,7 @@ Depois de mudar o `.env`, rode `docker compose up -d` de novo.
 
 ## Chat da sala
 
-Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. Clique em **GIF**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 200 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
+Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. O campo cresce até seis linhas. **Enter** envia e **Shift + Enter** insere uma quebra de linha. Clique em **GIFs e figurinhas**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 200 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
 
 Use **Ampliar** para ler a conversa em uma janela maior. **Participantes** abre a lista sobre o chat. Clique fora ou pressione Esc para recolher. A lixeira permite apagar o próprio envio após confirmação. O texto e a mídia dão lugar ao aviso “Mensagem apagada” para toda a sala. A figurinha original continua na galeria. O vínculo com o autor vale para a participação atual e muda ao sair ou reconectar.
 
@@ -67,7 +67,7 @@ O seletor mostra seis reações locais e GIFs em alta. Digite um termo para pesq
 
 ### Figurinhas compartilhadas
 
-Qualquer participante pode clicar no ícone ao lado de **GIF**, escolher **+ Criar** e selecionar PNG, JPG, WebP ou GIF. Confira a prévia, marque o recorte quadrado central se quiser e escolha um nome único. **Salvar** publica a figurinha na galeria de todas as salas e a seleciona no rascunho. Para mandar no chat, pressione **Enviar**. Digite `:` para buscar pelo nome ou `:nome:` para selecionar diretamente.
+Qualquer participante pode clicar em **GIFs e figurinhas** → **Figurinhas**, escolher **+ Criar** e selecionar PNG, JPG, WebP ou GIF. Confira a prévia, marque o recorte quadrado central se quiser e escolha um nome único. **Salvar** publica a figurinha na galeria de todas as salas e a seleciona no rascunho. Para mandar no chat, pressione **Enviar**. Digite `:` para buscar pelo nome ou `:nome:` para selecionar diretamente.
 
 O navegador recorta e reduz imagens estáticas antes de enviar. A figurinha salva tem até 384 pixels por lado. O servidor aceita até 5 MB, 4096 pixels por lado, 100 quadros e 20 milhões de pixels somados entre os quadros. Para animações acima desses limites, navegadores com ImageDecoder podem reduzir o arquivo e amostrar os quadros antes do envio. Essa conversão usa gifenc 1.0.3 (licença MIT em wwwroot/vendor/gifenc).
 

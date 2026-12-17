@@ -8,6 +8,7 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ## Em desenvolvimento
 
+- 💬 O campo de mensagem cresce até seis linhas. Enter envia, Shift + Enter quebra a linha e um único botão abre GIFs e figurinhas.
 - 🔒 **Proteção do código da sala** após cinco erros, a entrada fica pausada por 30 segundos. O aviso mostra quanto esperar, e a pausa aumenta se os erros continuarem.
 - 🎲 **Modo Resenha** sorteia uma das mais curtidas quando acaba a fila.
 - 🏆 **Top da semana** mostra as 15 músicas com mais curtidas desde segunda-feira, à meia-noite de Brasília.
