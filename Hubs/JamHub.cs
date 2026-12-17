@@ -42,17 +42,13 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     private async Task HandleLeave()
     {
-        var (room, left, hostChanged) = rooms.LeaveCurrent(Context.ConnectionId);
-        if (room is null || left is null) return;
+        var (room, notice, newHost) = rooms.LeaveCurrent(Context.ConnectionId);
+        if (room is null) return;
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
-        if (room.Participants.Count == 0) return;
-        await Clients.Group(room.Code).SendAsync("Notice", $"{left.Name} saiu da sala.");
-        if (hostChanged)
-        {
-            var newHost = room.Participants.FirstOrDefault(p => p.IsHost);
-            if (newHost is not null)
-                await Clients.Group(room.Code).SendAsync("Notice", $"{newHost.Name} agora é o host.");
-        }
+        if (notice is null) return;
+        await Clients.Group(room.Code).SendAsync("ChatMessage", room.Code, notice);
+        if (newHost is not null)
+            await Clients.Group(room.Code).SendAsync("Notice", $"{newHost} agora é o host.");
         await Broadcast(room);
     }
 
@@ -133,6 +129,9 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task Seek(double seconds) => await Broadcast(rooms.Seek(Context.ConnectionId, seconds));
 
     public async Task Skip() => await Broadcast(rooms.Skip(Context.ConnectionId));
+
+    public async Task SkipOwnTrack(string trackId) =>
+        await Broadcast(rooms.SkipOwnTrack(Context.ConnectionId, trackId));
 
     public async Task VoteSkip(string trackId) => await Broadcast(rooms.VoteSkip(Context.ConnectionId, trackId));
 

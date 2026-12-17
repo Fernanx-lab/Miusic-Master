@@ -91,7 +91,9 @@ Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte centr
 
 ### Permissões
 
-**Votar para pular** fica disponível durante a reprodução, inclusive para quem não pode pular diretamente. A votação começa habilitada e o host pode desativá-la no painel. Cada participante conta uma vez por faixa. A maioria é recalculada quando alguém entra ou sai. Trocar de faixa ou desativar a votação zera os votos.
+**Pular minha música** permite avançar sem votação quando a faixa atual foi adicionada por você durante a mesma participação na sala. Também funciona pelo botão ⏭, mesmo com a votação desativada. Mudar de apelido mantém essa opção. Sair e entrar novamente cria uma nova participação.
+
+**Votar para pular** permite pedir o avanço de outras faixas. A votação começa habilitada e o host pode desativá-la no painel. Cada participante conta uma vez por faixa. A maioria é recalculada quando alguém entra ou sai. Trocar de faixa ou desativar a votação zera os votos.
 
 | Permissão | O que libera |
 |---|---|

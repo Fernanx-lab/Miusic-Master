@@ -8,6 +8,9 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ## Em desenvolvimento
 
+- A barra de progresso e o tempo decorrido continuam atualizando após clicar na barra sem permissão de controle ou trocar de faixa.
+- Quando alguém sai, o chat exibe “Fulano abandonou os coleguinhas” com o apelido da pessoa.
+- Quem adicionou a música atual pode pulá-la sem esperar pelos votos, mesmo com a votação desativada.
 - O campo de mensagem do chat ficou maior no computador e no celular.
 - A tela de entrada mostra as salas ativas, o total de pessoas e a música atual com miniatura. Os participantes só são identificados dentro da sala.
 - A entrada exige o código compartilhado por um participante. O aplicativo deixou de incluir o código em URLs e nos registros de criação de sala e importação de playlist. Fotos e envio de figurinhas usam uma credencial temporária individual.
