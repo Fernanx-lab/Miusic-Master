@@ -139,10 +139,6 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task SkipOwnTrack(string trackId) =>
         await Broadcast(rooms.SkipOwnTrack(Context.ConnectionId, trackId));
 
-    public async Task VoteSkip(string trackId) => await Broadcast(rooms.VoteSkip(Context.ConnectionId, trackId));
-
-    public async Task SetVoting(bool enabled) => await Broadcast(rooms.SetVoting(Context.ConnectionId, enabled));
-
     public async Task SetAutoSkipDislikes(bool enabled) =>
         await Broadcast(rooms.SetAutoSkipDislikes(Context.ConnectionId, enabled));
 

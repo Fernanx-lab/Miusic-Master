@@ -11,7 +11,7 @@
   <script src="install.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 
@@ -149,12 +149,8 @@
             <button class="btn" id="like" aria-pressed="false" title="Curtir" aria-label="Curtir">👍 <span>0</span></button>
             <button class="btn" id="dislike" aria-pressed="false" title="Não curtir" aria-label="Não curtir">👎 <span>0</span></button>
           </div>
-          <div id="vote-row" hidden>
-            <button class="btn" id="vote-skip">Votar para pular</button>
-            <span id="vote-count" aria-live="polite"></span>
-          </div>
         </div>
-        <p class="perm-hint" id="dislike-hint" hidden></p>
+        <p class="perm-hint" id="dislike-hint" aria-live="polite" hidden></p>
       </div>
 
       <div class="card">
@@ -250,10 +246,8 @@
         <p class="muted small">Quando a fila acabar, sorteia uma das 15 mais curtidas.</p>
         <button class="btn" id="roulette">🎰 Girar roleta musical</button>
         <p class="muted small">A primeira música que a pessoa sorteada adicionar vai para o início da fila.</p>
-        <label class="toggle"><input type="checkbox" id="voting-enabled"> Permitir votação para pular músicas</label>
-        <p class="muted small">A música muda quando mais da metade da sala votar.</p>
         <label class="toggle"><input type="checkbox" id="auto-dislikes"> Pular com 70% de dislikes</label>
-        <p class="muted small">Considera apenas quem está na sala, independentemente da votação.</p>
+        <p class="muted small">Conta todos os participantes conectados, inclusive o host.</p>
         <p class="muted">Permissões padrão para quem entrar:</p>
         <div id="default-perms" class="perm-grid"></div>
         <p class="muted small">Para ajustar uma pessoa específica, use os interruptores na lista de participantes.</p>
@@ -333,7 +327,7 @@
 <script src="stickers.js?v=15"></script>
 <script src="chat.js?v=23"></script>
 <script src="photos.js?v=15"></script>
-<script src="ratings.js?v=22"></script>
-<script src="app.js?v=20"></script>
+<script src="ratings.js?v=23"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

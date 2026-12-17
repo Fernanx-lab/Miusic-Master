@@ -310,7 +310,7 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
 .person .perm-grid { margin-top: 2px; }
 .person .host-actions { display: flex; gap: 6px; margin-top: 2px; }
 
-.track-feedback, #vote-row, #music-lists, #reactions {
+.track-feedback, #music-lists, #reactions {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: #b9bdd2;
 }
 .track-feedback { justify-content: space-between; row-gap: 10px; }
@@ -353,7 +353,6 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
   #music-lists .btn { font-size: 12px; padding: 7px; flex: 1; }
   #music-lists .btn { flex-basis: calc(50% - 4px); white-space: normal; }
 }
-#vote-skip { font-size: 13px; color: #d6cbff; padding: 8px 10px; }
 #host-panel .toggle + p { margin: 7px 0 18px; }
 
 /* toasts */

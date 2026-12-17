@@ -90,9 +90,7 @@ public class Room
     public string? RouletteWinner { get; set; }
     public Dictionary<long, Dictionary<string, string>> MessageVotes { get; } = new();
     public List<ChatMessage> Messages { get; } = [];
-    public bool VotingEnabled { get; set; } = true;
-    public HashSet<string> SkipVotes { get; } = [];
-    public int VotesNeeded => Participants.Count / 2 + 1;
+    public int DislikesNeeded => (int)Math.Ceiling(Participants.Count * 0.7m);
     public long LastMessageId { get; set; }
     public required string Code { get; init; }
     public string HostId { get; set; } = "";
@@ -129,7 +127,7 @@ public class Room
         Current,
         IsPlaying,
         CurrentPosition(),
-        DefaultPermissions.Clone(), VotingEnabled, SkipVotes.ToArray(), VotesNeeded,
+        DefaultPermissions.Clone(), DislikesNeeded,
         AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner);
 }
 
@@ -149,8 +147,12 @@ public record RoomState(
     Track? Current,
     bool IsPlaying,
     double Position,
-    Permissions DefaultPermissions, bool VotingEnabled, string[] SkipVotes, int VotesNeeded,
-    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner);
+    Permissions DefaultPermissions, int DislikesNeeded,
+    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner)
+{
+    // Abas anteriores à 1.3.3 leem skipVotes.length mesmo com a votação oculta.
+    public string[] SkipVotes => [];
+}
 
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
     bool IsNotice = false, bool Deleted = false, Dictionary<string, int>? Reactions = null, int Revision = 0);

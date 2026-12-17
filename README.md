@@ -170,13 +170,13 @@ Cada reação atualiza os totais no SQLite. Trocar ou retirar uma reação corri
 
 **Reações no chat** · Use o botão ☺+ para escolher um emoji em mensagens, GIFs e figurinhas. Escolha outro para trocar ou repita o mesmo para retirar. A sala vê os totais. Apagar a mensagem também remove as reações.
 
-**Títulos da sessão** · Abra a seção abaixo das abas da fila para acompanhar quem lidera em curtidas recebidas (DJ Supremo), músicas puladas automaticamente por rejeição (Inimigo do Bom Gosto), votos para pular (Fiscal da Playlist) e dislikes recebidos (Rei do Dislike). O placar fica na memória da sala.
+**Títulos da sessão** · Abra a seção abaixo das abas da fila para acompanhar quem lidera em curtidas recebidas (DJ Supremo), músicas puladas automaticamente por rejeição (Inimigo do Bom Gosto) e dislikes recebidos (Rei do Dislike). O placar fica na memória da sala.
 
-**Pulo automático** · Ativo por padrão. A música avança quando pelo menos 70% dos participantes presentes dão 👎. Por exemplo, 3 de 4 ou 7 de 10. O host pode desativar essa regra no painel sem alterar a votação manual.
+**Pulo automático** · Ativo por padrão. A música avança quando pelo menos 70% dos participantes presentes dão 👎. Por exemplo, 3 de 4 ou 7 de 10. O host pode desativar essa regra no painel.
 
-**Pular minha música** permite avançar sem votação quando a faixa atual foi adicionada por você durante a mesma participação na sala. Também funciona pelo botão ⏭, mesmo com a votação desativada. Mudar de apelido mantém essa opção. Sair e entrar novamente cria uma nova participação.
+O botão **⏭** permite pular a própria música, mesmo sem a permissão geral para avançar. Mudar de apelido mantém essa opção. Sair e entrar novamente cria uma nova participação.
 
-**Votar para pular** permite pedir o avanço de outras faixas. A votação começa habilitada e o host pode desativá-la no painel. Cada participante conta uma vez por faixa. A maioria é recalculada quando alguém entra ou sai. Trocar de faixa ou desativar a votação zera os votos.
+Para pedir o avanço de outra faixa, use 👎. Abaixo das reações, veja quantos dislikes ainda faltam. O cálculo inclui o host e arredonda para cima. Em uma sala de três pessoas, por exemplo, dois dislikes equivalem a 66,7%, então são necessários três.
 
 | Permissão | O que libera |
 |---|---|
@@ -232,7 +232,7 @@ O player do host é a fonte da verdade: ele avisa o fim da faixa e envia a posi�
 Program.cs                      – configuração, limites, SignalR, arquivos estáticos e rotas /api
 Hubs/JamHub.cs                  – métodos chamados pelo cliente e eventos enviados
 Models/Models.cs                – Room, Participant, Track, Permissions, ChatMessage, DTOs
-Services/RoomManager.cs         – salas em memória, fila, chat, votação e regras de permissão
+Services/RoomManager.cs         – salas em memória, fila, chat, reações e regras de permissão
 Services/HubRateLimitFilter.cs  – limite de chamadas por conexão e de conexões por IP
 Services/MusicLinkParser.cs     – reconhece links e playlists do YouTube / YT Music / Spotify
 Services/MetadataService.cs     – título/thumbnail via oEmbed (sem chave de API)
@@ -244,7 +244,7 @@ Services/RankingStore.cs        – ranking geral e top da semana no mesmo SQLit
 Services/StickerEndpoints.cs    – rotas /api/stickers (listar, ler, criar)
 Services/RoomEntryGuard.cs      – pausa progressiva após códigos de sala errados (cookie anônimo)
 wwwroot/index.html, style.css   – página e visual
-wwwroot/app.js                  – conexão, sala, fila, players, volume, busca e votação para pular
+wwwroot/app.js                  – conexão, sala, fila, players, volume, busca e controles de reprodução
 wwwroot/chat.js                 – chat, GIFs, figurinhas, reações e apagar mensagens
 wwwroot/ratings.js              – reações na música, rankings, top da semana, Resenha e roleta
 wwwroot/stickers.js             – galeria e criação de figurinhas
