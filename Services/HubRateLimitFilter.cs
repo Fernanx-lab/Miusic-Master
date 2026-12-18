@@ -25,6 +25,7 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         ["QueueWeekly"] = "adicionar",
         ["SearchYouTube"] = "buscar",
         ["ImportPlaylist"] = "importar",
+        ["Dance"] = "danca",
         ["SyncPosition"] = "sync",
         ["TrackEnded"] = "sync",
     };
@@ -39,6 +40,8 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         {
             // cliques em geral: até 15 seguidos, recarrega 4 por segundo
             ["geral"] = Bucket(15, 4, TimeSpan.FromSeconds(1)),
+            // O palco agrupa músicos e caixas de som na mesma chamada.
+            ["danca"] = Bucket(8, 5, TimeSpan.FromSeconds(1)),
             // criar/entrar em sala: até 5 seguidos, recarrega 1 a cada 10 s
             ["entrar"] = Bucket(5, 1, TimeSpan.FromSeconds(10)),
             // adicionar música (cada uma consulta o YouTube/Spotify): até 5 seguidas, 1 a cada 5 s
@@ -111,8 +114,8 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         {
             var name = MethodBucket.GetValueOrDefault(invocation.HubMethodName, "geral");
             var ok = Acquire(limits.Buckets[name]);
-            // toda chamada também conta no limite geral, menos a sincronização automática do host
-            if (ok && name is not ("geral" or "sync")) ok = Acquire(limits.Buckets["geral"]);
+            // Dança e sincronização não gastam a cota do chat e dos controles.
+            if (ok && name is not ("geral" or "sync" or "danca")) ok = Acquire(limits.Buckets["geral"]);
 
             if (!ok)
             {

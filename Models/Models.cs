@@ -84,6 +84,7 @@ public class Track
 
 public class Room
 {
+    public DanceFloor Dance { get; } = new();
     public MusicRatings Ratings { get; } = new();
     public bool AutoSkipDislikes { get; set; } = true;
     public bool Resenha { get; set; }
@@ -128,7 +129,7 @@ public class Room
         IsPlaying,
         CurrentPosition(),
         DefaultPermissions.Clone(), DislikesNeeded,
-        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner);
+        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner, Dance.Snapshot());
 }
 
 // Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
@@ -148,7 +149,7 @@ public record RoomState(
     bool IsPlaying,
     double Position,
     Permissions DefaultPermissions, int DislikesNeeded,
-    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner)
+    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner, DancePulse[] Dance)
 {
     // Abas anteriores à 1.3.3 leem skipVotes.length mesmo com a votação oculta.
     public string[] SkipVotes => [];

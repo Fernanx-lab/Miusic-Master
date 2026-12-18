@@ -6,6 +6,7 @@ function initRatings() {
 
   function paint() {
     const totals = state.reactions;
+    dance.setBooing(!!trackId && totals.dislikes > totals.likes);
     const hint = $('#dislike-hint');
     hint.hidden = !trackId;
     const remaining = state.dislikesNeeded - totals.dislikes;

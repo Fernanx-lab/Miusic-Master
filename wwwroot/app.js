@@ -32,6 +32,7 @@ let audioUnlocked = false;
 const chat = initChat();
 const photos = initPhotos();
 const ratings = initRatings();
+const dance = initDance();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
@@ -196,6 +197,7 @@ function initConnection() {
 
   conn.on('StateUpdated', onState);
   conn.on('Reactions', ratings.receive);
+  conn.on('DancePulse', dance.receive);
   conn.on('PositionSync', onPositionSync);
   conn.on('Notice', (m) => toast(m));
   conn.on('ChatMessage', chat.receive);
@@ -362,6 +364,7 @@ async function enter(mode) {
 
 function leaveToLanding(msg) {
   ratings.clear();
+  dance.clear();
   photos.clear();
   $('#rename-dialog').close();
   chat.clear();
@@ -598,6 +601,7 @@ function onState(s) {
     localStorage.setItem('jam.name', myName);
   }
   render();
+  dance.receive(s.code, s.dance);
   player.apply(s);
 }
 

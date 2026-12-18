@@ -156,6 +156,8 @@ Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte centr
 
 ### Permissões
 
+**Palco da sala** · O gato canta com o robô no teclado, o sapo na bateria, a joaninha no pandeiro, a coelha na guitarra, o pinguim nas maracas e a criatura peluda no saxofone. Clique nos músicos para animar a banda ou nas caixas de som para fazê-las pulsar. Quando os dislikes superam os likes, o palco fica vermelho e cada clique em um músico joga lixo nele. O empate encerra a vaia. Dá para animar vários ao mesmo tempo, inclusive com a fila vazia. Durante o show, notas amarelas acompanham seus toques e notas rosas aparecem quando outra pessoa clica. Com o teclado, use Tab e Espaço. A animação respeita a preferência de movimento reduzido.
+
 **Reações** · Use 👍 ou 👎 na música atual. Clique novamente para retirar ou escolha a outra reação para trocar. As outras pessoas veem os totais e o emoji, sem o nome de quem reagiu. O placar ao vivo considera os participantes conectados e zera a cada reprodução.
 
 **Ranking geral** · Ao lado de **Fila**, abra **Mais curtidas** ou **Mais rejeitadas**. Cada lista mostra até 15 músicas com pelo menos uma reação daquele tipo, em ordem decrescente. A mesma música pode aparecer nas duas. O ranking soma reações de todas as salas e sobrevive ao encerramento delas. Em empate, vem primeiro a faixa cadastrada antes no ranking. **Colocar na fila** usa as permissões e os limites normais e atribui a nova inclusão a quem clicou.

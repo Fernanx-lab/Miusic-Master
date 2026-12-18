@@ -6,6 +6,18 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.3.6 · Banda da sala
+
+- Clique nos músicos e nas caixas de som para animar o palco. Quando há mais dislikes que likes, os músicos recebem uma chuva de lixo e protestam a cada clique.
+
+---
+
+## v1.3.5 · Palco da sala
+
+- Os cinco personagens abaixo do player dançam quando alguém clica neles. Cada um tem um passo próprio e a sala inteira vê a dança.
+
+---
+
 ## v1.3.4 · Entradas no chat
 
 - Quando alguém entra na sala, o chat registra o apelido e o horário de entrada no histórico da conversa.
