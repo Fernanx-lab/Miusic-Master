@@ -86,7 +86,7 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
         return (room, host);
     }
 
-    public (Room Room, Participant Me) JoinRoom(string connectionId, Room room, string name)
+    public (Room Room, Participant Me, ChatMessage Notice) JoinRoom(string connectionId, Room room, string name)
     {
         name = CleanName(name);
 
@@ -104,9 +104,10 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
                 throw new HubException("A sala está cheia.");
             room.Participants.Add(me);
             _mediaSessions[me.MediaToken] = room;
+            _connections[connectionId] = (room.Code, me.Id);
+            var notice = ParticipantNotice(room, me, "entrou na sala.");
+            return (room, me, notice);
         }
-        _connections[connectionId] = (room.Code, me.Id);
-        return (room, me);
     }
 
     /// <summary>Retorna a sala mesmo quando vazia para remover a conexão do grupo SignalR.</summary>
@@ -136,9 +137,7 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
                 PromoteHost(room, next);
                 newHost = next.Name;
             }
-            var notice = new ChatMessage(++room.LastMessageId, left.Id, left.Name,
-                $"{left.Name} abandonou os coleguinhas", null, DateTimeOffset.UtcNow, IsNotice: true);
-            RememberMessage(room, notice);
+            var notice = ParticipantNotice(room, left, "abandonou os coleguinhas");
             return (room, notice, newHost);
         }
     }
@@ -594,6 +593,14 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
             PromoteHost(room, target);
         }
         return room;
+    }
+
+    private static ChatMessage ParticipantNotice(Room room, Participant participant, string action)
+    {
+        var notice = new ChatMessage(++room.LastMessageId, participant.Id, participant.Name,
+            $"{participant.Name} {action}", null, DateTimeOffset.UtcNow, IsNotice: true);
+        RememberMessage(room, notice);
+        return notice;
     }
 
     private static void RememberMessage(Room room, ChatMessage message)

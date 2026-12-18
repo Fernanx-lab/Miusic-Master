@@ -22,9 +22,9 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     {
         var target = guard.Resolve(guard.Browser(Context), () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me) = rooms.JoinRoom(Context.ConnectionId, target, name);
+        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
-        await Clients.OthersInGroup(room.Code).SendAsync("Notice", $"{me.Name} entrou na sala.");
+        await Clients.OthersInGroup(room.Code).SendAsync("ChatMessage", room.Code, notice);
         await Broadcast(room);
         lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
     }
