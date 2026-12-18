@@ -428,6 +428,16 @@ public class RoomManager(StickerStore stickers, RankingStore rankingStore)
         return room;
     }
 
+    public Room? Dance(string connectionId, int mask)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            if (!room.Participants.Contains(me)) return null;
+            return room.Dance.Tap(me.Id, mask) ? room : null;
+        }
+    }
+
     public Room SetAutoSkipDislikes(string connectionId, bool enabled)
     {
         var (room, me) = RequireHost(connectionId);
