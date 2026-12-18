@@ -6,6 +6,12 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.3.4 · Entradas no chat
+
+- Quando alguém entra na sala, o chat registra o apelido e o horário de entrada no histórico da conversa.
+
+---
+
 ## v1.3.3 · Pulo por rejeição
 
 - Use 👎 para pedir que a sala pule a música. O contador mostra quantas rejeições faltam para atingir 70% dos participantes ou avisa quando o host desativa a regra.
