@@ -6,6 +6,75 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.5.3 · Administração de mídias
+
+- A área Administração fica no lobby e exige a senha mestre. Durante a participação, o criador também pode excluir os próprios itens pela galeria.
+
+## v1.5.2 · Painel e gestão de mídias
+
+- Os sons têm ações separadas para ouvir e enviar ao chat. A galeria começa com os sons criados pelos participantes.
+- **Gerenciar mídias** permite excluir itens criados no navegador. Administradores podem editar o nome exibido e excluir itens de toda a galeria.
+
+## v1.5.1 · Duração dos efeitos
+
+- O limite de gravação e recorte dos efeitos subiu para cinco segundos.
+
+## v1.5.0 · Efeitos sonoros no chat
+
+- O painel **Sons** traz efeitos padrão e permite criar clipes de até dois segundos a partir de um arquivo ou do microfone.
+- Avisos de mensagem e efeitos têm controles independentes. O host pode desativar os efeitos da sala.
+
+## v1.4.8 · Som do chat
+
+- O sino ao lado de Chat liga ou desliga o som das mensagens de outras pessoas. O navegador lembra sua preferência.
+
+## v1.4.7 · Apelido
+
+- **Mudar apelido** voltou. A troca atualiza os participantes e os próximos envios sem publicar um aviso no chat.
+
+## v1.4.6 · Enquetes
+
+- Só quem criou a enquete pode encerrá-la. Os votos de quem saiu continuam no placar. Sem encerramento manual, a enquete fica aberta enquanto estiver no histórico da sala.
+
+## v1.4.5 · Confirmações e enquetes
+
+- As confirmações seguem o tema do aplicativo. Ao adicionar um link com música e playlist, escolha entre a lista inteira, só a faixa ou cancelar sem adicionar nada.
+- Novas enquetes aceitam de duas a cinco opções.
+
+## v1.4.4 · Apelido
+
+- Removemos a troca de apelido dentro da sala e o aviso de mudança de nome no chat.
+
+## v1.4.3 · Tamanho do chat
+
+- O chat mantém **Ampliar** e **Reduzir**. Removemos a opção de maximizar.
+
+## v1.4.2 · Imagens no chat
+
+- Arraste uma imagem para o chat normal, ampliado ou maximizado. O envio continua dependendo da confirmação pelo botão de envio ou Enter. Removemos o botão de escolha de arquivo do menu.
+
+## v1.4.1 · Convite e instalação
+
+- **Copiar código** copia com um clique, sem abrir uma janela. A instalação continua disponível pelo navegador.
+
+## v1.4.0 · Chat, votação e novidades
+
+- ⛶ Maximize o chat para usar a janela inteira sem parar a música.
+- A galeria carrega miniaturas por páginas durante a rolagem e busca nomes no servidor.
+
+- 🟥 O cartão vermelho suspende a inclusão de músicas por cinco minutos com apoio de 70% da sala.
+- 📷 Cole ou escolha uma imagem, confira a prévia e envie com legenda. Clique para ampliar ou criar uma figurinha.
+- ↩ Responda a uma mensagem e clique na citação para encontrar o original.
+- 💬 Digite @ para mencionar alguém. A mensagem ganha destaque para quem foi mencionado.
+- 📊 Crie enquetes de duas a seis opções, acompanhe os votos e encerre a votação.
+- ✨ A janela de novidades mostra o que mudou desde a última versão registrada no navegador.
+
+## v1.3.7 · Golpe de Estado e troca de músicas
+
+- 👑 Em **Participantes → Golpe de Estado**, qualquer convidado pode se candidatar a host. Para assumir, precisa do apoio de 70% da sala em até dois minutos, contando o próprio voto e incluindo o host no total.
+- A fila ignora o tempo final da faixa anterior enquanto a próxima carrega. Isso evita que músicas apareçam em “Já tocaram” sem começar.
+- O host deixa de transmitir uma pausa aos convidados enquanto o YouTube carrega o vídeo.
+
 ## v1.3.6 · Banda da sala
 
 - Clique nos músicos e nas caixas de som para animar o palco. Quando há mais dislikes que likes, os músicos recebem uma chuva de lixo e protestam a cada clique.

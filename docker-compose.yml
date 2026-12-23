@@ -19,6 +19,7 @@ services:
       Seguranca__ConexoesPorIp: "300"
       Seguranca__RequisicoesPorMinutoPorIp: "6000"
       Giphy__PublicKey: "${GIPHY_PUBLIC_KEY:-}"
+      MediaAdmin__Password: "${MEDIA_ADMIN_PASSWORD:-}"
     restart: unless-stopped
     volumes:
       - stickers:/app/data

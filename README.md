@@ -6,6 +6,8 @@ Feito em **C# / ASP.NET Core 10** com **SignalR** (tempo real) e front-end em HT
 
 O que mudou em cada atualização está no [CHANGELOG](CHANGELOG.md).
 
+O botão **Novidades** ao lado da versão abre as notas de atualização. O navegador lembra a última versão carregada e mostra as mudanças ao abrir uma versão mais recente. Na primeira migração de uma instalação sem esse registro, quem já tem apelido salvo vê as novidades a partir da 1.3.7.
+
 ## Salas ativas
 
 Antes de entrar, qualquer pessoa com acesso ao site vê o total de participantes e a música atual com capa e estado de reprodução em cada sala ativa. A numeração indica apenas a posição na lista. Os apelidos e as fotos aparecem dentro da sala. A prévia é atualizada a cada 10 segundos enquanto a tela de entrada está visível. No celular, deslize para o lado para ver outras salas.
@@ -22,7 +24,7 @@ Abra `http://localhost:5170` (porta definida em `Properties/launchSettings.json`
 
 ## Instalar no PC
 
-Abra a página no Chrome ou Edge e clique em **Instalar no PC**. Para que o navegador ofereça a instalação da PWA, use HTTPS na rede ou localhost no próprio servidor. Em HTTP na rede, o botão mostra como instalar pelo menu do navegador quando disponível. A reprodução e as salas precisam de conexão com o servidor.
+Use a opção de instalação no menu do Chrome ou Edge. Para instalar a PWA, use HTTPS na rede ou localhost no próprio servidor. A reprodução e as salas precisam de conexão com o servidor.
 
 ## Subindo na rede (Docker)
 
@@ -124,19 +126,38 @@ Não apague as imagens `rollback-*` nem o volume de teste sem necessidade. Nunca
 
 ## Chat da sala
 
+Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar um trecho de até cinco segundos para todas as salas. Use um arquivo de áudio ou grave com o microfone em HTTPS ou localhost, com permissão do navegador. O atalho `/som nome_do_som` também funciona. Os efeitos podem ser silenciados separadamente do aviso de mensagens. O host controla se a sala pode disparar efeitos. O intervalo é de 15 segundos por participante e três segundos na sala.
+
+### Administração de mídias
+
+Abra **Administração** no lobby ou acesse `/midias.html`. A página solicita a senha mestre antes de mostrar os itens. Os itens novos registram o apelido usado na criação. O criador pode apagar o próprio som no painel **Sons** ou selecionar a própria figurinha e usar **Excluir da galeria** durante a participação em que criou o item. Ao sair ou iniciar outra sessão, a exclusão passa a depender do administrador. A edição administrativa muda o nome exibido sem trocar os endereços já usados no chat.
+
+Use HTTPS ou abra a página localmente no servidor. No Docker, configure a senha mestre em `MEDIA_ADMIN_PASSWORD` no `.env`. Em uma instalação local, o servidor também aceita o verificador provisionado em `data/media-admin.sha256`. A aplicação não oferece edição da senha. Sessões administrativas duram 15 minutos e **Sair da administração** encerra a sessão.
+
+O sino ao lado de **Chat** liga ou desliga o som de novas mensagens de outras pessoas. O som começa ativado, é independente do volume da música e a escolha fica salva no navegador. O histórico, os próprios envios, avisos da sala, reações e votos não tocam o alerta.
+
+- **Responder** · Use a seta ↩ na mensagem. Clique na citação para localizar o original. Se ele for apagado ou sair do histórico, a citação perde o conteúdo.
+- **Mencionar** · Digite @ e escolha um nome com o mouse ou as setas e Enter. Quem for mencionado recebe um aviso dentro do aplicativo e vê a mensagem destacada. Apelidos iguais recebem o mesmo destaque.
+- **Enquete** · No menu ao lado do campo de mensagem, escolha **Enquete**. Escreva a pergunta e de duas a cinco opções diferentes. Cada participação tem um voto. Escolha outra opção para trocar ou repita a mesma para retirar. Só quem criou a enquete pode encerrá-la, durante a participação original. Os votos continuam no placar após a saída. Se o autor sair ou reconectar, a enquete continua aberta até sair das últimas 200 mensagens ou a sala acabar.
+- **Imagem** · Arraste um arquivo para o chat ou cole com Ctrl + V. Confira a prévia, acrescente uma legenda se quiser e envie. Para trocar a imagem, solte outra no chat. Clique na imagem enviada para ampliar. **Transformar em figurinha** abre o editor e **Salvar** publica uma cópia para todas as salas.
+
+O navegador aceita PNG, JPG e WebP de até 10 MB e reduz a imagem para WebP de até 1600 px no maior lado e 500 KB. Há um intervalo de 3 segundos entre envios de imagem. A leitura exige participação na sala. O arquivo temporário é removido quando o envio é apagado, sai das últimas 200 mensagens ou a sala é encerrada.
+
 Todos os participantes podem enviar texto de até 500 caracteres, GIF ou ambos. O campo cresce até seis linhas. **Enter** envia e **Shift + Enter** insere uma quebra de linha. Clique em **GIFs e figurinhas**, escolha uma reação e pressione **Enviar**. Antes do envio, use **Trocar GIF** ou **Remover** sem perder a legenda. Quem entra na sala vê as últimas 200 mensagens. O histórico fica em memória até a saída do último participante ou o reinício do servidor.
 
-Use **Ampliar** para ler a conversa em uma janela maior. **Participantes** abre a lista sobre o chat. Clique fora ou pressione Esc para recolher. A lixeira permite apagar o próprio envio após confirmação. O texto e a mídia dão lugar ao aviso “Mensagem apagada” para toda a sala. A figurinha original continua na galeria. O vínculo com o autor vale para a participação atual e muda ao sair ou reconectar.
+Use **Ampliar** para ler a conversa em uma janela maior e **Reduzir** ou Esc para voltar à sala. **Participantes** abre a lista sobre o chat. Clique fora ou pressione Esc para recolher. A lixeira permite apagar o próprio envio após confirmação. O texto e a mídia dão lugar ao aviso “Mensagem apagada” para toda a sala. A figurinha original continua na galeria. O vínculo com o autor vale para a participação atual e muda ao sair ou reconectar.
 
 O seletor mostra seis reações locais e GIFs em alta. Digite um termo para pesquisar no próprio chat. A busca envia o termo ao [GifSnap](https://gifsnap.com/docs) por padrão. Para usar o GIPHY, configure uma [chave pública do GIPHY](https://developers.giphy.com/dashboard/) em `Giphy__PublicKey` antes de rodar o servidor ou em `GIPHY_PUBLIC_KEY` no arquivo `.env` do Docker Compose. A chave fica visível no navegador. O chat também aceita links diretos de imagens do Tenor com final `.gif`.
 
 ### Figurinhas compartilhadas
 
+A galeria consulta nomes em páginas de 18 ao abrir, buscar ou rolar. A grade mantém na tela somente as linhas próximas da área visível. Miniaturas estáticas WebP de até 128 px são geradas no primeiro acesso e guardadas na tabela `StickerThumbnails` no mesmo banco. O original, inclusive animado, aparece na prévia e no chat. A rota que lista todos os nomes continua disponível para versões anteriores.
+
 Qualquer participante pode clicar em **GIFs e figurinhas** → **Figurinhas**, escolher **+ Criar** e selecionar PNG, JPG, WebP ou GIF. Confira a prévia, marque o recorte quadrado central se quiser e escolha um nome único. **Salvar** publica a figurinha na galeria de todas as salas e a seleciona no rascunho. Para mandar no chat, pressione **Enviar**. Digite `:` para buscar pelo nome ou `:nome:` para selecionar diretamente.
 
 O navegador recorta e reduz imagens estáticas antes de enviar. A figurinha salva tem até 384 pixels por lado. O servidor aceita até 5 MB, 4096 pixels por lado, 100 quadros e 20 milhões de pixels somados entre os quadros. Para animações acima desses limites, navegadores com ImageDecoder podem reduzir o arquivo e amostrar os quadros antes do envio. Essa conversão usa gifenc 1.0.3 (licença MIT em wwwroot/vendor/gifenc).
 
-A galeria é pública para quem acessa esta instalação. Não há contas, vínculo com o apelido ou exclusão pela interface.
+A galeria é compartilhada entre as salas desta instalação. O apelido usado na criação aparece na administração.
 
 A galeria e o ranking geral usam o mesmo SQLite em `data/stickers.db`. O aplicativo cria as tabelas automaticamente. Para mudar a pasta, configure `StickerDirectory`. No Docker Compose, o volume `stickers` mantém os dados em `/app/data` entre recriações do contêiner. Preserve esse volume ao atualizar.
 
@@ -150,7 +171,7 @@ A galeria e o ranking geral usam o mesmo SQLite em `data/stickers.db`. O aplicat
    - `open.spotify.com/track|album|playlist|episode/…` e `spotify:track:…`
 4. A primeira música começa a tocar; as demais entram na fila. Quando termina, avança sozinha.
 
-Em **Mudar apelido**, qualquer participante pode trocar o próprio nome sem sair da sala. O chat mostra a mudança para todos e mantém os nomes das mensagens anteriores.
+Use **Mudar apelido** para escolher outro nome dentro da sala. A lista de participantes é atualizada sem aviso no chat. Mensagens anteriores mantêm o apelido usado no envio.
 
 Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte central e clique em **Salvar**. Clique no nome ou na miniatura de alguém com foto para ampliá-la. A foto é estática, tem até 320 × 320 pixels e 48 KB e fica apenas na memória durante a participação na sala. Ao sair, a foto é descartada. O navegador tenta restaurá-la em reconexões automáticas.
 
@@ -193,6 +214,18 @@ Para pedir o avanço de outra faixa, use 👎. Abaixo das reações, veja quanto
 - Na lista de participantes o host liga/desliga cada permissão por pessoa, pode **expulsar** e **transferir o host**.
 - Qualquer um pode remover a própria música da fila.
 - Se o host sai, o participante mais antigo vira host automaticamente.
+
+### 👑 Golpe de Estado
+
+Se o host continua conectado, mas está ausente, abra **Participantes → Golpe de Estado** e confirme. Você se candidata a host e já começa com um voto. A sala tem dois minutos para apoiar a proposta acima do chat. Cada pessoa pode retirar o próprio apoio e quem iniciou pode cancelar. Só uma votação fica aberta por vez. Cada participante pode iniciar uma proposta a cada dois minutos.
+
+É preciso atingir 70% de todos os presentes, **incluindo o host**, arredondando para cima. Com três pessoas, são necessários três votos. Com quatro, bastam três. A quantidade necessária acompanha as entradas e saídas. Se o candidato sair ou o host mudar, a votação termina. Com a aprovação, o novo host assume os controles e o anterior volta às permissões padrão da sala.
+
+### 🟥 Cartão vermelho
+
+Em **Participantes**, escolha **Cartão vermelho** na pessoa desejada. A proposta dura dois minutos e exige 70% dos presentes, incluindo a pessoa indicada e o host. O voto inicial já conta. Só pode haver uma votação de moderação por vez.
+
+A aprovação suspende por cinco minutos a inclusão de músicas por link, busca, playlist, histórico e ranking. O restante das permissões continua igual. O cartão acompanha o navegador na mesma sala durante esse prazo, inclusive após recarregar ou trocar de apelido. A identificação é pelo cookie anônimo da entrada, sem conta ou registro permanente.
 
 ### Busca por nome e importação de playlist (YouTube)
 

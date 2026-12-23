@@ -30,13 +30,16 @@ let roomCode = '';
 let mediaToken = null;
 let audioUnlocked = false;
 const chat = initChat();
+const soundboard = initSoundboard();
 const photos = initPhotos();
 const ratings = initRatings();
 const dance = initDance();
 
 const me = () => state?.participants.find((p) => p.id === myId) ?? null;
 const amHost = () => me()?.isHost === true;
-const can = (perm) => amHost() || me()?.permissions?.[perm] === true;
+const suspended = person => person?.cardDeadline > Date.now();
+const can = (perm) => !(suspended(me()) && ['addTracks','importPlaylists'].includes(perm))
+  && (amHost() || me()?.permissions?.[perm] === true);
 const ownSkip = () => !!state?.current && state.current.addedById === myId && !can('skip');
 
 // ---------------------------------------------------------------- util
@@ -46,6 +49,53 @@ function toast(msg, isError = false) {
   el.textContent = msg;
   $('#toasts').appendChild(el);
   setTimeout(() => el.remove(), 3500);
+}
+
+const actionIcons = {
+  card: 'M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5Z',
+  poll: 'M4 20V9m8 11V4m8 16v-7',
+  crown: 'M2 6l5 4 5-7 5 7 5-4-3 11H5L2 6Zm4 15h12',
+  trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  music: 'M9 17V5l12-2v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  update: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+  leave: 'M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5'
+};
+
+function askAction(title, description, accept, {icon, detail, danger, other, dismiss} = {}) {
+  const dialog = $('#action-dialog');
+  if (dialog.open) return Promise.resolve('');
+  const sender = myId;
+  dialog.dataset.icon = icon;
+  dialog.classList.toggle('danger', !!danger);
+  dialog.querySelector('path').setAttribute('d', actionIcons[icon]);
+  $('#action-title').textContent = title;
+  $('#action-description').textContent = description;
+  $('#action-detail').hidden = !detail;
+  $('#action-detail').textContent = detail || '';
+  $('#action-dismiss').textContent = dismiss || 'Cancelar';
+  $('#action-accept').textContent = accept;
+  $('#action-other').hidden = !other;
+  $('#action-other').textContent = other || '';
+  dialog.returnValue = '';
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(sender === myId ? dialog.returnValue : ''), {once:true});
+    dialog.showModal();
+  });
+}
+
+async function deleteSessionMedia(kind, name) {
+  const participant = myId;
+  if (!await askAction('Excluir da galeria?', 'A mídia será removida de todas as salas.', 'Excluir',
+    {detail:name, icon:'trash', danger:true}) || participant !== myId) return;
+  try {
+    const result = await fetch('/api/media-session/' + kind + '/' + encodeURIComponent(name),
+      {method:'DELETE', headers:{'X-Media-Token':mediaToken}});
+    if (!result.ok) {
+      toast(result.status === 403 ? 'Só quem criou a mídia nesta sessão pode excluí-la.' : 'Não foi possível excluir a mídia.', true);
+      return;
+    }
+    toast('Mídia excluída.');
+  } catch { toast('Não foi possível excluir a mídia.', true); }
 }
 
 function fmtTime(s) {
@@ -62,13 +112,31 @@ function providerClass(p) {
   return p === 'spotify' ? 'spotify' : p === 'youTubeMusic' ? 'youtubeMusic' : 'youtube';
 }
 
-async function copy(text, okMsg) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(okMsg);
-  } catch {
-    prompt('Copie:', text);
+async function copyRoomCode() {
+  const code = roomCode;
+  if (!code) return;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Código copiado!');
+      return;
+    } catch { /* Tenta a seleção do código visível abaixo. */ }
   }
+  // Acesso por HTTP na rede local pode não oferecer a API Clipboard.
+  if (roomCode !== code) return;
+  const selection = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents($('#room-code'));
+  selection.removeAllRanges();
+  selection.addRange(range);
+  try {
+    if (document.execCommand('copy')) {
+      selection.removeAllRanges();
+      toast('Código copiado!');
+      return;
+    }
+  } catch { /* Mantém o código selecionado para cópia manual. */ }
+  toast('O navegador bloqueou a cópia. Copie o código selecionado com Ctrl+C.', true);
 }
 
 const connectionError = 'Não foi possível conectar ao MiusicMaster. Tente novamente em alguns instantes.';
@@ -152,15 +220,53 @@ function isNewerVersion(candidate, current) {
   return false;
 }
 
+function setupNews(releases) {
+  if (!Array.isArray(releases)) return;
+  const dialog = $('#news-dialog');
+  const previous = localStorage.getItem('jam.lastVersion');
+  const returning = !!localStorage.getItem('jam.name');
+  function openNews(since) {
+    const content = $('#release-notes');
+    content.replaceChildren();
+    for (const release of releases) {
+      if (since && !isNewerVersion(release.version, since)) continue;
+      const title = document.createElement('h3');
+      title.textContent = 'v' + release.version;
+      content.append(title);
+      for (const item of release.items) {
+        const p = document.createElement('p');
+        p.textContent = item;
+        content.append(p);
+      }
+    }
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  }
+  $('#news-close').onclick = () => dialog.close();
+  for (const view of versionViews) {
+    const button = document.createElement('button');
+    button.className = 'news-button';
+    button.textContent = 'Novidades';
+    button.onclick = () => openNews();
+    view.append(button);
+  }
+  if (previous && isNewerVersion(loadedVersion, previous)) openNews(previous);
+  else if (!previous && returning) openNews('1.3.6');
+  localStorage.setItem('jam.lastVersion', loadedVersion);
+}
+
 async function checkForUpdate() {
   if (checkingVersion) return;
   checkingVersion = true;
   try {
     const response = await fetch('/version.json', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
     if (!response.ok) return;
-    const { version } = await response.json();
+    const { version, releases } = await response.json();
     if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) return;
-    loadedVersion ??= version;
+    if (!loadedVersion) {
+      loadedVersion = version;
+      setupNews(releases);
+    }
     const newer = isNewerVersion(version, loadedVersion);
     for (const view of versionViews) {
       const button = view.querySelector('button');
@@ -177,8 +283,8 @@ async function checkForUpdate() {
 }
 
 for (const view of versionViews) {
-  view.querySelector('button').onclick = () => {
-    if (roomCode && !confirm('Atualizar vai recarregar esta página e você precisará entrar na sala de novo. Continuar?')) return;
+  view.querySelector('button').onclick = async () => {
+    if (roomCode && !await askAction('Atualizar agora?', 'A página será recarregada. Você precisará entrar na sala de novo.', 'Atualizar', {icon:'update', dismiss:'Agora não'})) return;
     location.reload();
   };
 }
@@ -201,7 +307,12 @@ function initConnection() {
   conn.on('PositionSync', onPositionSync);
   conn.on('Notice', (m) => toast(m));
   conn.on('ChatMessage', chat.receive);
+  conn.on('ChatSound', soundboard.receive);
   conn.on('StickerAdded', chat.stickerAdded);
+  conn.on('MediaRemoved', (kind, name) => {
+    if (kind === 'sticker') chat.stickerRemoved(name);
+    if (kind === 'sound') soundboard.removed(name);
+  });
   conn.on('Kicked', () => leaveToLanding('Você foi removido da sala pelo host.'));
 
   conn.onreconnecting(() => toast('Conexão instável, reconectando…'));
@@ -328,6 +439,8 @@ async function enter(mode) {
   showLandingError('');
   localStorage.setItem('jam.name', name);
   myName = name;
+  chat.enableAudio();
+  soundboard.unlock();
 
   $('#btn-create').disabled = $('#btn-join').disabled = true;
   try {
@@ -363,10 +476,14 @@ async function enter(mode) {
 }
 
 function leaveToLanding(msg) {
+  soundboard.clear();
+  $('#rename-dialog').close();
+  $('#action-dialog').close('');
+  clearTimeout(cardTimer);
+  clearInterval(hostVoteTimer);
   ratings.clear();
   dance.clear();
   photos.clear();
-  $('#rename-dialog').close();
   chat.clear();
   roomCode = '';
   mediaToken = null;
@@ -383,6 +500,15 @@ function leaveToLanding(msg) {
 
 // ---------------------------------------------------------------- sala: eventos de UI
 function initRoom() {
+  $('#room-sounds').onchange = e => invoke('SetSounds', e.target.checked)
+    .catch(() => { e.target.checked = state?.soundsEnabled === true; });
+  $('#propose-host').onclick = async () => {
+    const hostId = state.hostId;
+    if (!await askAction('Golpe de Estado', 'Você se candidata a host. Se a proposta passar, os controles da sala serão seus.', 'Iniciar votação',
+      {icon:'crown', detail:'70% de apoio em até 2 minutos. Seu voto já conta e o host também pode votar.'})) return;
+    $('#participants').open = false;
+    invoke('ProposeHost', hostId).catch(() => {});
+  };
   const compact = $('#compact-player');
   function setCompact(enabled) {
     $('.player-layout').classList.toggle('compact', enabled);
@@ -427,7 +553,7 @@ function initRoom() {
       save.disabled = cancel.disabled = nickname.disabled = false;
     }
   };
-  $('#btn-copy-code').addEventListener('click', () => copy(roomCode, 'Código copiado!'));
+  $('#btn-copy-code').addEventListener('click', copyRoomCode);
   $('#btn-leave').addEventListener('click', async () => {
     try { await conn.invoke('LeaveRoom'); } catch { /* ignora */ }
     leaveToLanding('');
@@ -444,6 +570,13 @@ function initRoom() {
         return;
       }
       const playlist = playlistInfo(text);
+      let importAll = playlist && !playlist.hasVideo;
+      if (playlist?.hasVideo && can('importPlaylists')) {
+        const choice = await askAction('O que adicionar à fila?', 'O link inclui uma música e uma playlist.', 'Playlist inteira',
+          {icon:'music', other:'Só esta música'});
+        if (!choice) return;
+        importAll = choice === 'accept';
+      }
       if (playlist && !can('importPlaylists')) {
         if (!playlist.hasVideo) {
           toast('O host bloqueou a importação de playlists. Adicione as músicas uma por uma.', true);
@@ -451,7 +584,7 @@ function initRoom() {
         }
         await invoke('AddTrack', text);
         toast('O host bloqueou playlists: entrou só esta música.');
-      } else if (playlist && (!playlist.hasVideo || confirm('Esse link é de uma playlist. Importar a playlist inteira?\n\nOK = playlist inteira · Cancelar = só esta música'))) {
+      } else if (importAll) {
         const r = await invoke('ImportPlaylist', text);
         toast(r.stoppedBecause
           ? `${r.added} de ${r.total} músicas entraram na fila (${r.stoppedBecause}).`
@@ -512,6 +645,9 @@ function initRoom() {
 // ---------------------------------------------------------------- busca e playlist do YouTube
 let searchEnabled = false;
 loadConfig().then((cfg) => {
+  soundboard.setMaxSeconds(cfg.soundMaxSeconds);
+  // Evita que um servidor anterior publique o aviso da troca no chat.
+  $('#btn-rename').hidden = !cfg.silentRename;
   searchEnabled = cfg.buscaYouTube === true;
   if (searchEnabled) $('#add-url').placeholder = 'Digite o nome da música ou cole um link (YouTube, YouTube Music, Spotify)';
 });
@@ -590,10 +726,23 @@ async function searchYouTube(query) {
 }
 
 // ---------------------------------------------------------------- render
+let cardTimer;
+function scheduleCards() {
+  clearTimeout(cardTimer);
+  const deadlines = state.participants.filter(suspended).map(p => p.cardDeadline);
+  if (!deadlines.length) return;
+  cardTimer = setTimeout(() => {
+    if (!state) return;
+    render();
+    scheduleCards();
+  }, Math.min(...deadlines) - Date.now() + 30);
+}
 function onState(s) {
   if (state?.reactions && s.current?.id === state.current?.id && state.reactions.revision > s.reactions?.revision)
     s.reactions = state.reactions;
   state = s;
+  for (const p of state.participants) p.cardDeadline = Date.now() + (p.redCardMs || 0);
+  scheduleCards();
   if (!me()) return; // estado antigo ou fomos removidos
   if (myName !== me().name) {
     myName = me().name;
@@ -615,6 +764,7 @@ function onPositionSync(seconds, playing) {
 
 function render() {
   const s = state;
+  $('#open-sounds').hidden = s.soundsEnabled === undefined;
   $('#room-code').textContent = s.code;
 
   // tocando agora
@@ -646,12 +796,62 @@ function render() {
   $('#add-url').disabled = !add;
   $('#btn-add').disabled = !add;
   $('#add-hint').hidden = add;
+  $('#add-hint').textContent = suspended(me()) ? '🟥 Cartão vermelho até ' +
+    new Date(me().cardDeadline).toLocaleTimeString('pt-BR') + '. Você pode continuar no chat e votar.' :
+    'Você não tem permissão para adicionar músicas.';
 
   renderQueue();
   ratings.render();
   renderHistory();
+  renderHostVote();
   renderPeople();
   renderHostPanel();
+}
+
+let hostVoteTimer;
+function renderHostVote() {
+  clearInterval(hostVoteTimer);
+  const vote = state.hostVote;
+  const panel = $('#host-vote');
+  const start = $('#propose-host');
+  const candidate = state.participants.find(p => p.id === vote?.candidateId);
+  panel.hidden = !candidate;
+  start.hidden = amHost() || !!candidate;
+  if (!candidate) return;
+  const own = candidate.id === myId;
+  const supported = vote.supporters.includes(myId);
+  const target = state.participants.find(p => p.id === vote.redCardTarget);
+  const title = target ? '🟥 Cartão vermelho' : '👑 Golpe de Estado';
+  panel.setAttribute('aria-label', title);
+  panel.querySelector('strong').textContent = title;
+  $('#host-vote-name').textContent = target
+    ? candidate.name + ' propõe 5 minutos sem adicionar músicas para ' + target.name + '.'
+    : own ? 'Você quer assumir como host.' : candidate.name + ' quer assumir como host.';
+  $('#host-vote-count').textContent = vote.supporters.length + '/' + vote.needed + ' apoios · 70% da sala';
+  const action = $('#host-vote-action');
+  action.textContent = own ? 'Cancelar votação' : supported ? 'Retirar apoio' : 'Apoiar';
+  action.classList.toggle('primary', !supported);
+  action.onclick = async () => {
+    if (own && !await askAction('Cancelar a votação?', 'A proposta será encerrada sem aplicar nenhuma mudança à sala.', 'Cancelar votação',
+      {icon:'poll', danger:true, dismiss:'Manter'})) return;
+    invoke('VoteHost', vote.id, !supported).catch(() => {});
+  };
+  const deadline = Date.now() + vote.remainingMs;
+  function tick() {
+    const seconds = Math.ceil((deadline - Date.now()) / 1000);
+    if (seconds > 0) {
+      $('#host-vote-time').textContent = fmtTime(seconds);
+      return;
+    }
+    clearInterval(hostVoteTimer);
+    state.hostVote = null;
+    panel.hidden = true;
+    start.hidden = amHost();
+    renderPeople();
+    toast('A votação terminou sem atingir 70% de apoio.');
+  }
+  hostVoteTimer = setInterval(tick, 1000);
+  tick();
 }
 
 function trackItem(t, idx, actionsHtml) {
@@ -690,11 +890,11 @@ function renderQueue() {
       canRemove ? `<button class="btn tiny" data-act="remove" title="Remover">✕</button>` : '',
     ].join('');
     const li = trackItem(t, i + 1, actions);
-    li.addEventListener('click', (e) => {
+    li.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
       if (!act) return;
       if (act === 'play') invoke('PlayTrack', t.id).catch(() => {});
-      if (act === 'remove' && confirm(`Remover “${t.title}” da fila?`))
+      if (act === 'remove' && await askAction('Remover da fila?', 'A música vai sair da fila de todos na sala.', 'Remover', {icon:'music', detail:t.title, danger:true}))
         invoke('RemoveTrack', t.id).catch(() => {});
       if (act === 'up') invoke('MoveTrack', t.id, i - 1).catch(() => {});
       if (act === 'down') invoke('MoveTrack', t.id, i + 1).catch(() => {});
@@ -757,11 +957,11 @@ function renderPeople() {
       actions.innerHTML = `
         <button class="btn tiny" data-act="host">👑 Tornar host</button>
         <button class="btn tiny danger-outline" data-act="kick">Expulsar</button>`;
-      actions.addEventListener('click', (e) => {
+      actions.addEventListener('click', async (e) => {
         const act = e.target.closest('[data-act]')?.dataset.act;
-        if (act === 'host' && confirm(`Transferir o host para ${p.name}? Você perderá o controle da sala.`))
+        if (act === 'host' && await askAction('Transferir o controle?', `${p.name} será o novo host. Você voltará a ter as permissões padrão da sala.`, 'Transferir', {icon:'crown'}))
           invoke('TransferHost', p.id).catch(() => {});
-        if (act === 'kick' && confirm(`Remover ${p.name} da sala?`))
+        if (act === 'kick' && await askAction('Expulsar participante?', `${p.name} será desconectado da sala agora.`, 'Expulsar', {icon:'leave', danger:true}))
           invoke('Kick', p.id).catch(() => {});
       });
       li.appendChild(actions);
@@ -774,11 +974,30 @@ function renderPeople() {
         .join('');
       li.appendChild(chips);
     }
+    if (suspended(p)) {
+      const label = document.createElement('small');
+      label.textContent = '🟥 Sem adicionar até ' + new Date(p.cardDeadline).toLocaleTimeString('pt-BR');
+      li.append(label);
+    } else if (p.id !== myId && (!state.hostVote || $('#host-vote').hidden)) {
+      const card = document.createElement('button');
+      card.className = 'btn tiny card-propose';
+      card.textContent = '🟥 Cartão vermelho';
+      card.onclick = async () => {
+        const hostId = state.hostId;
+        if (!await askAction('Cartão vermelho', `Se a proposta passar, ${p.name} ficará 5 minutos sem adicionar músicas.`, 'Iniciar votação',
+          {icon:'card', detail:'70% de apoio em até 2 minutos. Seu voto já conta.'})) return;
+        $('#participants').open = false;
+        invoke('ProposeRedCard', hostId, p.id).catch(() => {});
+      };
+      li.append(card);
+    }
     ul.appendChild(li);
   }
 }
 
 function renderHostPanel() {
+  $('#room-sounds').checked = state.soundsEnabled === true;
+  $('#room-sounds').disabled = state.soundsEnabled === undefined;
   const panel = $('#host-panel');
   panel.hidden = !amHost();
   if (panel.hidden) return;
@@ -799,6 +1018,8 @@ const player = {
   kind: null,            // 'yt' | 'sp' | null
   loadedTrackId: null,
   endedFired: false,
+  started: false,
+  retried: false,
   suppressUntil: 0,      // ignora eventos do player enquanto aplicamos comandos
   desired: { playing: false, position: 0, at: Date.now() },
   isSeeking: () => false,
@@ -819,9 +1040,16 @@ const player = {
 
   suppress(ms = 1500) { this.suppressUntil = Date.now() + ms; },
 
-  /** Só o host avisa o servidor que a faixa acabou (uma vez por faixa). */
-  fireEnded() {
-    if (!amHost() || this.endedFired || !this.loadedTrackId) return;
+  matchesTrack() {
+    const track = state?.current;
+    if (!track || track.id !== this.loadedTrackId) return false;
+    const video = this.kind === 'yt' && this.yt?.getVideoData?.()?.video_id;
+    return !video || video === track.externalId;
+  },
+
+  // Durante a troca o iframe ainda pode informar o tempo final da faixa anterior.
+  fireEnded(failed = false) {
+    if (!amHost() || this.endedFired || !this.matchesTrack() || (!failed && !this.started)) return;
     this.endedFired = true;
     invoke('TrackEnded', this.loadedTrackId).catch(() => {});
   },
@@ -838,6 +1066,8 @@ const player = {
     if (t.id !== this.loadedTrackId) {
       this.loadedTrackId = t.id;
       this.endedFired = false;
+      this.started = this.retried = false;
+      this.ytPending = this.spPending = null;
       updateProgress(0, 0);
       this.load(t, s.position, s.isPlaying);
     } else {
@@ -847,6 +1077,8 @@ const player = {
 
   unload() {
     this.loadedTrackId = null;
+    this.ytPending = this.spPending = null;
+    this.started = false;
     this.kind = null;
     volume.render();
     $('#yt-wrap').hidden = true;
@@ -876,6 +1108,7 @@ const player = {
   },
 
   applyPlayback(playing, position, allowSeek) {
+    if (!this.matchesTrack()) return;
     this.suppress();
     if (this.kind === 'yt' && this.ytReady) {
       const cur = this.yt.getCurrentTime?.() ?? 0;
@@ -919,6 +1152,10 @@ const player = {
       this.ytPending = { track, position, playing };
       return;
     }
+    if (this.yt && !this.ytReady) {
+      this.ytPending = { track, position, playing };
+      return;
+    }
     if (!this.yt) {
       this.yt = new YT.Player('yt-player', {
         videoId: track.externalId,
@@ -928,15 +1165,30 @@ const player = {
             this.ytReady = true;
             volume.apply();
             this.suppress(2500);
-            if (playing) this.yt.playVideo();
+            if (this.kind !== 'yt') { this.yt.stopVideo(); return; }
+            if (this.ytPending) {
+              const pending = this.ytPending;
+              this.ytPending = null;
+              this.loadYouTube(pending.track, this.desired.position, this.desired.playing);
+            } else if (this.desired.playing) this.yt.playVideo();
+            else this.yt.pauseVideo();
           },
           onStateChange: (e) => this.onYtState(e.data),
           onError: (e) => {
+            if (this.kind !== 'yt' || !this.matchesTrack() || this.endedFired) return;
             const blocked = e.data === 101 || e.data === 150;
+            if (!blocked && !this.retried && this.ytReady) {
+              this.retried = true;
+              this.started = false;
+              this.suppress(2500);
+              this.loadYouTube(state.current, this.desired.position, this.desired.playing);
+              return;
+            }
             toast(blocked && openedByIp
               ? `O YouTube bloqueia esta música quando a jam é aberta pelo IP. Abra por ${preferredUrl || 'o nome do PC servidor'}.`
-              : 'O YouTube não permitiu tocar este vídeo aqui (bloqueio de incorporação).', true);
-            if (amHost()) invoke('TrackEnded', this.loadedTrackId).catch(() => {});
+              : blocked ? 'O YouTube não permite reproduzir este vídeo aqui.'
+                : 'Não foi possível reproduzir este vídeo do YouTube.', true);
+            this.fireEnded(true);
           },
         },
       });
@@ -944,12 +1196,19 @@ const player = {
     }
     this.yt.loadVideoById({ videoId: track.externalId, startSeconds: start });
     volume.apply();
-    if (!playing) setTimeout(() => this.yt.pauseVideo(), 600);
+    if (!playing) setTimeout(() => {
+      if (this.loadedTrackId === track.id && !this.desired.playing) this.yt.pauseVideo();
+    }, 600);
   },
 
   onYtState(st) {
+    if (this.kind !== 'yt' || !this.matchesTrack()) return;
     const S = YT.PlayerState;
-    if (st === S.ENDED) { this.fireEnded(); return; }
+    if (st === S.PLAYING) this.started = true;
+    if (st === S.ENDED) {
+      if (this.yt.getPlayerState() === S.ENDED) this.fireEnded();
+      return;
+    }
     if (this.suppressed()) {
       // estamos aplicando um comando; só garantimos o estado desejado
       if (st === S.PLAYING && !this.desired.playing) this.yt.pauseVideo();
@@ -987,14 +1246,19 @@ const player = {
     this.sp.loadUri(uri);
     this.suppress(2500);
     setTimeout(() => {
-      if (position > 1) this.sp.seek(position);
-      if (playing) this.sp.play();
+      if (this.loadedTrackId !== track.id) return;
+      if (this.desired.position > 1) this.sp.seek(this.desired.position);
+      if (this.desired.playing) this.sp.play();
     }, 400);
   },
 
   onSpUpdate(d) {
+    if (this.kind !== 'sp' || !this.matchesTrack()) return;
+    const external = state.current.externalId;
+    if (d.playingURI && external.startsWith('track/') && d.playingURI !== 'spotify:' + external.replace('/', ':')) return;
+    if (!this.started && d.duration > 0 && d.position >= d.duration - 500) return;
+    if (!d.isPaused && !d.isBuffering) this.started = true;
     this.spState = { position: d.position, duration: d.duration, paused: d.isPaused };
-    if (this.kind !== 'sp') return;
 
     // fim de faixa: chegou ao final (o embed nem sempre marca isPaused ao terminar)
     if (d.duration > 0 && d.position >= d.duration - 500) {
@@ -1112,7 +1376,7 @@ function updateProgress(cur, dur) {
 }
 
 setInterval(() => {
-  if (!state?.current || !player.kind) return;
+  if (!player.started || !player.matchesTrack()) return;
   const cur = player.currentTime();
   const dur = player.duration();
   updateProgress(cur, dur);
@@ -1122,8 +1386,10 @@ setInterval(() => {
 
 // Host manda a posição real a cada 4s; os outros seguem.
 setInterval(() => {
-  if (!state?.current || !amHost() || !player.kind || conn?.state !== 'Connected') return;
-  if (player.kind === 'yt' && !player.ytReady) return;
+  if (!player.started || !player.matchesTrack() || !amHost() || conn?.state !== 'Connected') return;
+  // Carregamento e fim da mídia não são uma pausa solicitada pelo host.
+  if (player.kind === 'yt' && (!player.ytReady ||
+      ![YT.PlayerState.PLAYING, YT.PlayerState.PAUSED].includes(player.yt.getPlayerState()))) return;
   if (player.kind === 'sp' && !player.spReady) return;
   const playing = player.isPlayingLocal();
   const pos = player.currentTime();

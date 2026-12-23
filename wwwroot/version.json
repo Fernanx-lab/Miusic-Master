@@ -1,1 +1,32 @@
-{ "version": "1.3.6" }
+{
+  "version": "1.5.3",
+  "releases": [
+    { "version": "1.5.3", "items": ["A Administração do lobby exige senha. Durante a sessão, você também pode excluir os sons e as figurinhas que acabou de criar."] },
+    { "version": "1.5.2", "items": ["O painel separa Ouvir de Enviar ao chat."] },
+    { "version": "1.5.1", "items": ["Os efeitos sonoros agora podem ter até 5 segundos."] },
+    { "version": "1.5.0", "items": ["Crie efeitos de até 2 segundos no painel Sons e ajuste o volume dos efeitos separadamente do aviso de mensagens."] },
+    { "version": "1.4.8", "items": ["O sino do chat ativa ou silencia o aviso sonoro para novas mensagens de outras pessoas. A preferência fica salva neste navegador."] },
+    { "version": "1.4.7", "items": ["Use Mudar apelido dentro da sala. A troca não gera aviso no chat."] },
+    { "version": "1.4.6", "items": ["Só quem criou a enquete pode encerrá-la. A entrada e a saída de participantes não interrompem a votação."] },
+    { "version": "1.4.5", "items": ["As confirmações agora usam o tema do aplicativo e botões específicos para cada ação.", "Novas enquetes aceitam de 2 a 5 opções."] },
+    { "version": "1.4.3", "items": ["O chat agora tem apenas Ampliar e Reduzir. Esc também volta à sala."] },
+    { "version": "1.4.2", "items": ["Arraste uma imagem para o chat ou cole com Ctrl + V. Confira a prévia antes de enviar."] },
+    { "version": "1.4.1", "items": ["Copie o código da sala com um clique, sem abrir uma janela. A instalação fica no menu do navegador."] },
+    { "version": "1.4.0", "items": [
+      "A galeria carrega miniaturas em pequenos lotes conforme você rola.",
+      "🟥 Cartão vermelho em Participantes. Com 70% de apoio, a pessoa fica cinco minutos sem adicionar músicas.",
+      "📷 Cole um print com Ctrl + V. Abra a imagem para ampliar ou criar uma figurinha.",
+      "↩ Use a seta na mensagem para responder. Clique na citação para voltar ao original.",
+      "💬 Digite @ para mencionar alguém e destacar a mensagem para essa pessoa.",
+      "📊 Abra o menu do chat e escolha Enquete. Cada pessoa pode votar em uma opção e mudar de ideia.",
+      "✨ Confira as novidades pelo botão ao lado da versão."
+    ] },
+    { "version": "1.3.7", "items": ["👑 Golpe de Estado em Participantes para eleger um novo host.", "Correção de pulos involuntários na troca de faixas e da pausa durante o carregamento."] },
+    { "version": "1.3.6", "items": ["Banda interativa e protesto dos músicos quando os dislikes superam as curtidas."] },
+    { "version": "1.3.5", "items": ["Palco da sala com animações."] },
+    { "version": "1.3.4", "items": ["O chat avisa quando alguém entra na sala."] },
+    { "version": "1.3.3", "items": ["A rejeição por dislikes substituiu a votação separada para pular."] },
+    { "version": "1.3.2", "items": ["Campo de mensagem expansível e menu de GIFs e figurinhas."] },
+    { "version": "1.3.1", "items": ["Rankings, reações, roleta musical, modo Resenha e proteção dos códigos de entrada."] }
+  ]
+}

@@ -28,9 +28,11 @@ public sealed class RoomEntryGuard(IMemoryCache cache, TimeProvider clock)
                 Secure = context.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromDays(1) });
     }
 
+    public Guid? TryBrowser(HubCallerContext caller) =>
+        caller.GetHttpContext() is { } http ? Read(http.Request) : null;
+
     public Guid Browser(HubCallerContext caller) =>
-        caller.GetHttpContext() is { } http && Read(http.Request) is Guid id
-            ? id : throw new HubException("Permita os cookies deste site e recarregue a página para entrar.");
+        TryBrowser(caller) ?? throw new HubException("Permita os cookies deste site e recarregue a página para entrar.");
 
     private static void Check(DateTimeOffset until, DateTimeOffset now)
     {

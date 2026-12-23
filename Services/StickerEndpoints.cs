@@ -11,6 +11,12 @@ public static class StickerEndpoints
     {
         var group = app.MapGroup("/api/stickers");
         group.MapGet("/", (StickerStore store) => store.List());
+        group.MapGet("/gallery/page", (StickerStore store, string? q, long? before) =>
+            store.Page(q?.Trim().ToLowerInvariant() ?? "", before));
+        group.MapGet("/thumb/{name}", (StickerStore store, string name, HttpResponse response, CancellationToken ct) =>
+            store.Thumbnail(name, response, ct));
+        group.MapMethods("/{name}", ["HEAD"], (StickerStore store, string name) =>
+            store.ContainsUrl("/api/stickers/" + name) ? Results.Ok() : Results.NotFound());
         group.MapGet("/{name}", (string name, StickerStore store, HttpResponse response) =>
             store.Read(name, response));
         group.MapPost("/{name}", Create);
@@ -32,7 +38,9 @@ public static class StickerEndpoints
         await request.Body.ReadExactlyAsync(bytes, ct);
         try
         {
-            if (!store.Add(name, bytes, square))
+            var creator = rooms.MediaCreator(request);
+            if (creator == null) return Results.StatusCode(403);
+            if (!store.Add(name, bytes, square, creator.Name, creator.Id))
                 return Results.Conflict("Já existe uma figurinha com esse nome.");
         }
         catch (Exception ex) when (ex is MagickException or InvalidDataException
