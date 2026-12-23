@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.5.4 · Lista e recorte de sons
+
+- Ao salvar um som, o painel volta à lista completa. Para arquivos longos, a prévia e o envio usam os primeiros cinco segundos.
+- O controle de volume dos efeitos voltou ao painel **Sons** e a preferência fica salva no navegador.
+
 ## v1.5.3 · Administração de mídias
 
 - A área Administração fica no lobby e exige a senha mestre. Durante a participação, o criador também pode excluir os próprios itens pela galeria.

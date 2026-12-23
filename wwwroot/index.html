@@ -11,7 +11,7 @@
   <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=42">
+  <link rel="stylesheet" href="style.css?v=45">
 </head>
 <body>
 
@@ -360,6 +360,7 @@
   <div class="card-head"><h2 id="sounds-title">Sons do chat</h2><button class="btn tiny" id="sounds-close">Fechar</button></div>
   <div class="sound-controls">
     <button class="btn tiny" id="effects-mute" type="button">Silenciar efeitos</button>
+    <label class="effects-volume"><span>Volume dos efeitos</span><input id="effects-volume" type="range" min="0" max="100" value="45"></label>
   </div>
   <input id="sound-search" maxlength="32" aria-label="Buscar som" placeholder="Buscar som">
   <div id="sounds-list"></div><button class="btn tiny" id="sounds-more" hidden>Ver mais</button>
@@ -370,7 +371,6 @@
   <form id="sound-editor" hidden>
     <label class="field"><span>Arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
     <button class="btn tiny" id="sound-record" type="button">Gravar microfone</button>
-    <label hidden><span id="sound-duration-label">Início do trecho</span> <input id="sound-start" type="range" min="0" step="0.01"></label>
     <label class="field"><span>Nome</span><input id="sound-name" maxlength="32" required></label>
     <label>Emoji <select id="sound-emoji"><option>🔊</option><option>🦗</option><option>👏</option><option>😂</option><option>🥁</option><option>🎺</option><option>💀</option><option>🐴</option></select></label>
     <div class="sound-controls"><button class="btn tiny" id="sound-preview" type="button" disabled>Ouvir trecho</button><button class="btn tiny primary" id="sound-save" disabled>Salvar</button></div>
@@ -402,7 +402,7 @@
 <script src="stickers.js?v=15"></script>
 <script src="sticker-gallery.js?v=2"></script>
 <script src="chat-extras.js?v=4"></script>
-<script src="soundboard.js?v=8"></script>
+<script src="soundboard.js?v=10"></script>
 <script src="chat.js?v=34"></script>
 <script src="photos.js?v=15"></script>
 <script src="ratings.js?v=24"></script>

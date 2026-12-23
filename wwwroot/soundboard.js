@@ -2,7 +2,8 @@ function initSoundboard() {
   const dialog = $('#sounds-dialog'), list = $('#sounds-list'), editor = $('#sound-editor');
   const search = $('#sound-search'), status = $('#sound-status'), more = $('#sounds-more');
   const mute = $('#effects-mute'), record = $('#sound-record');
-  const startAt = $('#sound-start'), preview = $('#sound-preview'), save = $('#sound-save');
+  const volume = $('#effects-volume');
+  const preview = $('#sound-preview'), save = $('#sound-save');
   const audioFile = $('#sound-file'), name = $('#sound-name'), emoji = $('#sound-emoji');
   const toasts = $('#toasts');
   const ownSounds = new Set();
@@ -11,14 +12,14 @@ function initSoundboard() {
   let maxSeconds = 2;
   function setMaxSeconds(value) {
     if (Number.isInteger(value) && value >= 2) maxSeconds = value;
-    $('#sound-duration-label').textContent = 'Início do trecho de até ' + maxSeconds + ' segundos';
   }
   let muted = localStorage.getItem('jam.effectsMuted') === '1';
+  volume.value = localStorage.getItem('jam.effectsVolume') ?? '45';
 
   function renderAudio() {
     mute.setAttribute('aria-pressed', String(muted));
     mute.textContent = muted ? 'Ativar efeitos' : 'Silenciar efeitos';
-    if (output) output.gain.value = muted ? 0 : 0.45;
+    if (output) output.gain.value = muted ? 0 : volume.valueAsNumber / 100;
   }
 
   function unlock() {
@@ -67,6 +68,10 @@ function initSoundboard() {
     muted = !muted;
     localStorage.setItem('jam.effectsMuted', muted ? '1' : '0');
     if (muted) stopSound(); else unlock();
+    renderAudio();
+  };
+  volume.oninput = () => {
+    localStorage.setItem('jam.effectsVolume', volume.value);
     renderAudio();
   };
   renderAudio();
@@ -152,19 +157,17 @@ function initSoundboard() {
       if (job !== generation) return;
       if (buffer.duration < 0.01) throw Error('O áudio é muito curto.');
       take = buffer;
-      startAt.max = Math.max(0, take.duration - maxSeconds);
-      startAt.value = '0';
-      startAt.closest('label').hidden = Number(startAt.max) === 0;
       preview.disabled = save.disabled = false;
-      status.textContent = 'Trecho pronto. Ouça antes de salvar.';
+      status.textContent = take.duration > maxSeconds
+        ? 'A prévia e o envio usam os primeiros ' + maxSeconds + ' segundos.'
+        : 'Áudio pronto para ouvir e salvar.';
     } catch (err) {
       if (job === generation) status.textContent = err.name === 'EncodingError' ? 'Formato de áudio não reconhecido.' : err.message;
     }
   }
 
   function wave() {
-    const start = Math.floor(Number(startAt.value) * take.sampleRate);
-    const length = Math.min(12000 * maxSeconds, take.length - start);
+    const length = Math.min(12000 * maxSeconds, take.length);
     const buffer = new ArrayBuffer(44 + length * 2);
     const view = new DataView(buffer);
     function tag(at, value) {
@@ -178,7 +181,7 @@ function initSoundboard() {
     tag(36,'data'); view.setUint32(40,length*2,true);
     const channels = Array.from({length:take.numberOfChannels}, (_, i) => take.getChannelData(i));
     for (let i = 0; i < length; i++) {
-      const sample = channels.reduce((sum, channel) => sum + channel[start+i], 0) / channels.length;
+      const sample = channels.reduce((sum, channel) => sum + channel[i], 0) / channels.length;
       const fade = Math.min(1, i / 100, (length - i - 1) / 100);
       view.setInt16(44+i*2, Math.round(Math.max(-1,Math.min(1,sample)) * 32767 * fade), true);
     }
@@ -238,7 +241,8 @@ function initSoundboard() {
       editor.reset();
       take = null;
       preview.disabled = true;
-      search.value = slug;
+      search.value = '';
+      clearTimeout(timer);
       await load(true);
       status.textContent = 'Som salvo para todas as salas.';
     } catch (err) { status.textContent = err.message; }

@@ -488,6 +488,8 @@ dialog::backdrop { background: #050711bd; }
 #sounds-dialog { width: min(480px, 94vw); max-height: 88dvh; }
 .sound-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-block: 10px; }
 .sound-controls label, #sound-editor label { font-size: 13px; }
+.effects-volume { flex: 1 1 220px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.effects-volume input { flex: 1; min-width: 0; max-width: 160px; margin: 0; accent-color: var(--accent); }
 #sounds-list { display: grid; gap: 6px; max-height: 250px; overflow-y: auto; scrollbar-gutter: stable; margin-top: 8px; }
 #sounds-list > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; background: var(--bg-2); border-radius: 9px; }
 .sound-title { min-width: 0; overflow-wrap: anywhere; }
