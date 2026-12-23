@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.5.7 · Início das músicas sem repetição
+
+- Quem carregava a música antes do host era puxado para trás segundos depois do início. Agora, quem está até oito segundos à frente continua ouvindo sem repetir o trecho.
+- Uma única sincronização atrasada não move mais o player, e atualizações da sala não reposicionam o player do host. Avançar ou voltar pela barra continua valendo na hora para todos.
+
 ## v1.5.6 · Controle único de áudio
 
 - O botão de áudio ao lado de **Chat** substitui o sino e abre um painel com o volume e o liga/desliga das **Notificações** e dos **Efeitos sonoros**.
