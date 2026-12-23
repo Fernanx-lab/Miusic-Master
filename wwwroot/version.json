@@ -1,6 +1,7 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "releases": [
+    { "version": "1.5.5", "items": ["Em Criar som, cole o link de um som do Myinstants para importar sem baixar o arquivo."] },
     { "version": "1.5.4", "items": ["Salvar um som volta à lista completa. Arquivos longos usam os primeiros cinco segundos. O volume dos efeitos pode ser ajustado no painel Sons."] },
     { "version": "1.5.3", "items": ["A Administração do lobby exige senha. Durante a sessão, você também pode excluir os sons e as figurinhas que acabou de criar."] },
     { "version": "1.5.2", "items": ["O painel separa Ouvir de Enviar ao chat."] },

@@ -5,11 +5,13 @@ function initSoundboard() {
   const volume = $('#effects-volume');
   const preview = $('#sound-preview'), save = $('#sound-save');
   const audioFile = $('#sound-file'), name = $('#sound-name'), emoji = $('#sound-emoji');
+  const link = $('#sound-link'), importButton = $('#sound-import');
   const toasts = $('#toasts');
   const ownSounds = new Set();
   let toastParent;
   let context, output, source, recording, take, loading, timer, offset = 0, generation = 0;
   let maxSeconds = 2;
+  let suggestedName = '';
   function setMaxSeconds(value) {
     if (Number.isInteger(value) && value >= 2) maxSeconds = value;
   }
@@ -188,7 +190,52 @@ function initSoundboard() {
     return new Blob([buffer], {type:'audio/wav'});
   }
 
-  audioFile.onchange = () => { if (audioFile.files[0]) decode(audioFile.files[0]); };
+  function slugify(value) {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,'_');
+  }
+
+  // O servidor busca o áudio no Myinstants. Depois disso, o caminho é o mesmo de um arquivo escolhido.
+  async function importLink() {
+    if (!link.value.trim()) { status.textContent = 'Cole o link da página de um som do Myinstants.'; link.focus(); return; }
+    const job = ++generation;
+    take = null;
+    preview.disabled = save.disabled = importButton.disabled = true;
+    status.textContent = 'Buscando o som no Myinstants…';
+    try {
+      const res = await fetch('/api/sound-import?url=' + encodeURIComponent(link.value.trim()),
+        {headers:{'X-Media-Token':mediaToken}, signal:AbortSignal.timeout(20000)});
+      if (!res.ok) throw Error(res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text());
+      const blob = await res.blob();
+      if (job !== generation) return;
+      audioFile.value = '';
+      // Troca só o nome sugerido por uma importação anterior, nunca o que a pessoa digitou.
+      if (!name.value.trim() || name.value === suggestedName) {
+        const title = decodeURIComponent(res.headers.get('X-Sound-Title') || '');
+        name.value = suggestedName = slugify(title).replace(/[^a-z0-9_-]/g,'').slice(0, 32);
+      }
+      await decode(blob);
+    } catch (err) {
+      if (job === generation) status.textContent = err.name === 'Error' && err.message
+        ? err.message : 'Não foi possível buscar o som. Tente de novo ou envie o arquivo.';
+    } finally {
+      importButton.disabled = false;
+      // O aviso fica no fim do painel e pode estar fora da área visível.
+      if (dialog.open) status.scrollIntoView({block:'nearest'});
+    }
+  }
+  importButton.onclick = importLink;
+  link.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    if (!importButton.disabled) importLink();
+  };
+
+  audioFile.onchange = () => {
+    if (!audioFile.files[0]) return;
+    link.value = '';
+    if (name.value === suggestedName) name.value = '';
+    decode(audioFile.files[0]);
+  };
   record.disabled = !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder;
   if (record.disabled) record.title = 'O microfone requer suporte do navegador e HTTPS ou localhost.';
   record.onclick = async () => {
@@ -226,7 +273,7 @@ function initSoundboard() {
   editor.onsubmit = async e => {
     e.preventDefault();
     if (!take || save.disabled) return;
-    const slug = name.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,'_');
+    const slug = slugify(name.value);
     if (!/^[a-z0-9_-]{1,32}$/.test(slug)) { status.textContent = 'Use até 32 letras, números, hífens ou _. '; return; }
     const token = mediaToken;
     save.disabled = true;

@@ -65,9 +65,17 @@ builder.Services.AddSingleton<HubRateLimitFilter>();
 builder.Services.AddSingleton<StickerStore>();
 builder.Services.AddSingleton<JamDatabase>();
 builder.Services.AddSingleton<Soundboard>();
+builder.Services.AddSingleton<MyInstantsImporter>();
 builder.Services.AddSingleton<MediaCatalog>();
 builder.Services.AddSingleton<RankingStore>();
 builder.Services.AddMemoryCache();
+// Sem redirecionamentos: o importador só pode falar com o próprio Myinstants.
+builder.Services.AddHttpClient(MyInstantsImporter.ClientName, c =>
+{
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("MiusicMaster/1.0");
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.MaxResponseContentBufferSize = MyInstantsImporter.MaxBytes;
+}).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddHttpClient<YouTubeDataService>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(10);
@@ -123,6 +131,11 @@ MediaCatalog.Map(app);
 app.MapChatImages();
 app.MapGet("/api/sounds", (Soundboard board, string? q, int? offset) =>
     board.List(q is { Length: <= 32 } ? q.Trim().ToLowerInvariant() : q == null ? "" : "!", offset ?? 0));
+app.MapGet("/api/sound-import", async (MyInstantsImporter importer, RoomManager rooms, string? url,
+    HttpRequest request, HttpResponse response, CancellationToken ct) =>
+    rooms.MediaCreator(request) is { } person
+        ? await importer.Import(person.MediaToken, url, response, ct)
+        : Results.StatusCode(403));
 app.MapGet("/api/sounds/{name}", (Soundboard board, string name, HttpResponse response) =>
 {
     if (!Soundboard.ValidName().IsMatch(name) || board.Read(name) is not { } bytes) return Results.NotFound();

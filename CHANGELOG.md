@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.5.5 · Sons do Myinstants
+
+- Em **Sons → Criar som**, cole o link da página de um som do Myinstants e clique em **Importar**. O nome é sugerido pelo título, e a prévia e o envio usam os primeiros cinco segundos.
+- O servidor acessa somente o `myinstants.com`, a pedido de quem está em uma sala, com até dez importações por minuto por participante. O áudio salvo fica no banco e não depende mais do site.
+
 ## v1.5.4 · Lista e recorte de sons
 
 - Ao salvar um som, o painel volta à lista completa. Para arquivos longos, a prévia e o envio usam os primeiros cinco segundos.

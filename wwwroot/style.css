@@ -510,6 +510,10 @@ dialog::backdrop { background: #050711bd; }
 #media-items .sound-actions { flex-wrap: wrap; }
 #media-admin h2, #media-edit h2 { color: var(--text); margin-bottom: 12px; }
 #sound-editor { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.sound-link-row { display: flex; align-items: center; gap: 8px; }
+#sound-editor .field { margin: 0; }
+#sound-editor .field > label { display: block; color: var(--muted); margin-bottom: 6px; }
+.sound-link-row input { flex: 1; min-width: 0; font-size: 13px; }
 #sound-status { font-size: 13px; color: var(--muted); }
 #action-dialog { width: min(420px, 92vw); padding: 24px; border-color: #35384a; border-radius: 18px; }
 #action-dialog::backdrop { background: #060710bd; }
