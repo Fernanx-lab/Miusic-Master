@@ -11,7 +11,7 @@
   <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body>
 
@@ -369,7 +369,14 @@
     <a href="https://www.myinstants.com/pt/index/br/" target="_blank" rel="noopener noreferrer">Explorar no Myinstants ↗</a>
   </div>
   <form id="sound-editor" hidden>
-    <label class="field"><span>Arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
+    <div class="field">
+      <label for="sound-link">Link do Myinstants</label>
+      <div class="sound-link-row">
+        <input id="sound-link" type="text" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://www.myinstants.com/pt/instant/…">
+        <button class="btn tiny" id="sound-import" type="button">Importar</button>
+      </div>
+    </div>
+    <label class="field"><span>Ou escolha um arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
     <button class="btn tiny" id="sound-record" type="button">Gravar microfone</button>
     <label class="field"><span>Nome</span><input id="sound-name" maxlength="32" required></label>
     <label>Emoji <select id="sound-emoji"><option>🔊</option><option>🦗</option><option>👏</option><option>😂</option><option>🥁</option><option>🎺</option><option>💀</option><option>🐴</option></select></label>
@@ -402,7 +409,7 @@
 <script src="stickers.js?v=15"></script>
 <script src="sticker-gallery.js?v=2"></script>
 <script src="chat-extras.js?v=4"></script>
-<script src="soundboard.js?v=10"></script>
+<script src="soundboard.js?v=11"></script>
 <script src="chat.js?v=34"></script>
 <script src="photos.js?v=15"></script>
 <script src="ratings.js?v=24"></script>

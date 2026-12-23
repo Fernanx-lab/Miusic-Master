@@ -126,7 +126,7 @@ Não apague as imagens `rollback-*` nem o volume de teste sem necessidade. Nunca
 
 ## Chat da sala
 
-Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar um trecho de até cinco segundos para todas as salas. Use um arquivo de áudio ou grave com o microfone em HTTPS ou localhost, com permissão do navegador. O atalho `/som nome_do_som` também funciona. Os efeitos podem ser silenciados separadamente do aviso de mensagens. O host controla se a sala pode disparar efeitos. O intervalo é de 15 segundos por participante e três segundos na sala.
+Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar um trecho de até cinco segundos para todas as salas. Cole o link da página de um som do [Myinstants](https://www.myinstants.com/pt/index/br/), use um arquivo de áudio ou grave com o microfone em HTTPS ou localhost, com permissão do navegador. O atalho `/som nome_do_som` também funciona. Os efeitos podem ser silenciados separadamente do aviso de mensagens. O host controla se a sala pode disparar efeitos. O intervalo é de 15 segundos por participante e três segundos na sala.
 
 ### Administração de mídias
 
@@ -271,6 +271,7 @@ Services/RoomManager.cs         – salas em memória, fila, chat, reações e r
 Services/HubRateLimitFilter.cs  – limite de chamadas por conexão e de conexões por IP
 Services/MusicLinkParser.cs     – reconhece links e playlists do YouTube / YT Music / Spotify
 Services/MetadataService.cs     – título/thumbnail via oEmbed (sem chave de API)
+Services/MyInstantsImporter.cs  – busca o áudio de um link do Myinstants para o painel Sons
 Services/YouTubeDataService.cs  – busca por nome e leitura de playlists (YouTube Data API)
 Models/MusicRatings.cs          – reações da música atual, placar e títulos da sessão
 Services/JamDatabase.cs         – conexão com o SQLite compartilhado (data/stickers.db)
