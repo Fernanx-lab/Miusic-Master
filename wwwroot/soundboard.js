@@ -1,8 +1,7 @@
 function initSoundboard() {
   const dialog = $('#sounds-dialog'), list = $('#sounds-list'), editor = $('#sound-editor');
   const search = $('#sound-search'), status = $('#sound-status'), more = $('#sounds-more');
-  const mute = $('#effects-mute'), record = $('#sound-record');
-  const volume = $('#effects-volume');
+  const record = $('#sound-record'), effectsOff = $('#effects-off');
   const preview = $('#sound-preview'), save = $('#sound-save');
   const audioFile = $('#sound-file'), name = $('#sound-name'), emoji = $('#sound-emoji');
   const link = $('#sound-link'), importButton = $('#sound-import');
@@ -15,17 +14,17 @@ function initSoundboard() {
   function setMaxSeconds(value) {
     if (Number.isInteger(value) && value >= 2) maxSeconds = value;
   }
-  let muted = localStorage.getItem('jam.effectsMuted') === '1';
-  volume.value = localStorage.getItem('jam.effectsVolume') ?? '45';
+  const control = audioControl('effects', localStorage.getItem('jam.effectsMuted') !== '1',
+    on => localStorage.setItem('jam.effectsMuted', on ? '0' : '1'), 'jam.effectsVolume', '45',
+    () => { if (control.on) unlock(); else stopSound(); renderAudio(); });
 
   function renderAudio() {
-    mute.setAttribute('aria-pressed', String(muted));
-    mute.textContent = muted ? 'Ativar efeitos' : 'Silenciar efeitos';
-    if (output) output.gain.value = muted ? 0 : volume.valueAsNumber / 100;
+    effectsOff.hidden = control.on;
+    if (output) output.gain.value = control.on ? control.level : 0;
   }
 
   function unlock() {
-    if (muted || !window.AudioContext) return;
+    if (!control.on || !window.AudioContext) return;
     if (!context) {
       context = new AudioContext();
       output = context.createGain();
@@ -43,14 +42,14 @@ function initSoundboard() {
   }
 
   async function play(url) {
-    if (!context || muted || context.state !== 'running') return;
+    if (!context || !control.on || context.state !== 'running') return;
     const current = context;
     const room = roomCode;
     try {
       const res = await fetch(url, {signal:AbortSignal.timeout(5000)});
       if (!res.ok) return;
       const buffer = await current.decodeAudioData(await res.arrayBuffer());
-      if (muted || room !== roomCode || current !== context) return;
+      if (!control.on || room !== roomCode || current !== context) return;
       stopSound();
       source = current.createBufferSource();
       source.buffer = buffer;
@@ -66,16 +65,7 @@ function initSoundboard() {
     play(url);
   }
 
-  mute.onclick = () => {
-    muted = !muted;
-    localStorage.setItem('jam.effectsMuted', muted ? '1' : '0');
-    if (muted) stopSound(); else unlock();
-    renderAudio();
-  };
-  volume.oninput = () => {
-    localStorage.setItem('jam.effectsVolume', volume.value);
-    renderAudio();
-  };
+  $('#effects-enable').onclick = control.turnOn;
   renderAudio();
 
   function send(name) {

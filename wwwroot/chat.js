@@ -1,47 +1,61 @@
+// Liga um par de liga/desliga e volume do painel Áudio às preferências do navegador.
+function audioControl(name, isOn, saveOn, volumeKey, defaultVolume, changed) {
+  const toggle = $('#' + name + '-on'), slider = $('#' + name + '-volume');
+  const output = slider.nextElementSibling;
+  toggle.checked = isOn;
+  slider.value = localStorage.getItem(volumeKey) ?? defaultVolume;
+  function render() {
+    slider.disabled = !toggle.checked;
+    output.textContent = slider.value + '%';
+    $('#audio-menu').classList.toggle('all-off', !$('#notify-on').checked && !$('#effects-on').checked);
+  }
+  toggle.onchange = () => { saveOn(toggle.checked); render(); changed(); };
+  slider.oninput = () => { localStorage.setItem(volumeKey, slider.value); render(); changed(); };
+  render();
+  return {
+    slider,
+    get on() { return toggle.checked; },
+    get level() { return slider.valueAsNumber / 100; },
+    turnOn() { toggle.checked = true; toggle.onchange(); }
+  };
+}
+
 function initChatSound() {
-  const button = $('#chat-sound');
   const key = 'jam.chatSound';
-  let enabled = localStorage.getItem(key) !== '0';
+  const control = audioControl('notify', localStorage.getItem(key) !== '0',
+    on => localStorage.setItem(key, on ? '1' : '0'), 'jam.chatVolume', '50',
+    () => { if (control.on) enable(); else close(); });
   let context;
 
-  function render() {
-    button.setAttribute('aria-pressed', String(enabled));
-    button.title = enabled ? 'Silenciar mensagens do chat' : 'Ativar som das mensagens';
-  }
   function close() {
     context?.close().catch(() => {});
     context = null;
   }
-  // A entrada na sala e o clique no sino são gestos que permitem áudio no navegador.
+  // A entrada na sala e o uso do painel Áudio são gestos que permitem áudio no navegador.
   function enable() {
-    if (!enabled || !window.AudioContext) return;
+    if (!control.on || !window.AudioContext) return;
     try {
       context ??= new AudioContext();
       if (context.state !== 'running') context.resume().catch(() => {});
     } catch { /* A conversa continua disponível mesmo sem saída de áudio. */ }
   }
   function notify() {
-    if (!enabled || context?.state !== 'running') return;
+    if (!control.on || !control.level || context?.state !== 'running') return;
     const now = context.currentTime;
     const tone = context.createOscillator();
     const gain = context.createGain();
     tone.frequency.setValueAtTime(740, now);
     tone.frequency.exponentialRampToValueAtTime(988, now + 0.065);
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
+    gain.gain.linearRampToValueAtTime(0.15 * control.level, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
     tone.connect(gain).connect(context.destination);
     tone.start(now);
     tone.stop(now + 0.25);
   }
-  button.hidden = !window.AudioContext;
-  button.onclick = () => {
-    enabled = !enabled;
-    localStorage.setItem(key, enabled ? '1' : '0');
-    if (enabled) enable(); else close();
-    render();
-  };
-  render();
+  $('#audio-menu').hidden = !window.AudioContext;
+  // Ao soltar o controle, toca o aviso no volume escolhido.
+  control.slider.onchange = notify;
   return {enable, close, notify};
 }
 
@@ -53,18 +67,20 @@ function initChat() {
   const search = $('#gif-search'), grid = $('#gif-grid'), status = $('#gif-status');
   const credit = $('#gif-credit'), expand = $('#chat-expand');
   const dialog = $('#chat-dialog'), card = $('.chat');
-  const people = $('#participants');
+  const people = $('#participants'), audioMenu = $('#audio-menu');
   const extras = initChatExtras(input, selectMedia, showPicker, bottom);
   document.addEventListener('pointerdown', e => {
-    if (people.open && !people.contains(e.target)) people.open = false;
+    for (const menu of [people, audioMenu]) if (menu.open && !menu.contains(e.target)) menu.open = false;
   });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !people.open || $('#photo-dialog').open || $('#action-dialog').open) return;
+    const menu = [people, audioMenu].find(item => item.open);
+    if (e.key !== 'Escape' || !menu || $('#photo-dialog').open || $('#action-dialog').open) return;
     e.preventDefault();
-    people.open = false;
-    people.querySelector('summary').focus();
+    menu.open = false;
+    menu.querySelector('summary').focus();
   });
-  people.ontoggle = () => { if (people.open && !picker.hidden) showPicker(false); };
+  for (const menu of [people, audioMenu]) menu.ontoggle = () => { if (menu.open && !picker.hidden) showPicker(false); };
+  function closeMenus() { people.open = audioMenu.open = false; }
   const historyLimit = 200;
   const tenorGif = /^https:\/\/media[0-9]?\.tenor\.com\/[A-Za-z0-9_-]+\/[A-Za-z0-9_%-]+\.gif$/;
   const reactions = [
@@ -118,7 +134,7 @@ function initChat() {
   log.onscroll = () => { if (nearBottom()) more.hidden = true; };
 
   function toggleSize(open) {
-    people.open = false;
+    closeMenus();
     const atEnd = nearBottom();
     const top = log.getBoundingClientRect().top;
     const anchor = atEnd ? null : Array.from(log.children).find(el => el.getBoundingClientRect().bottom > top);
@@ -413,7 +429,7 @@ function initChat() {
 
   function showPicker(open, showStickers = false, token = '') {
     gallery.close();
-    if (open) people.open = false;
+    if (open) closeMenus();
     stickerMode = showStickers;
     shortcut = token;
     picker.hidden = !open;
@@ -533,7 +549,7 @@ function initChat() {
     sound.close();
     extras.clear();
     closeReactions();
-    people.open = false;
+    closeMenus();
     closeCreator();
     if (dialog.open) toggleSize(false);
     exactRequest?.abort();

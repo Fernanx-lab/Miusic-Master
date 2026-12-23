@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.5.6 · Controle único de áudio
+
+- O botão de áudio ao lado de **Chat** substitui o sino e abre um painel com o volume e o liga/desliga das **Notificações** e dos **Efeitos sonoros**.
+- As notificações ganharam controle de volume. As preferências já salvas de sino e efeitos continuam valendo, e o volume da música segue no player.
+
 ## v1.5.5 · Sons do Myinstants
 
 - Em **Sons → Criar som**, cole o link da página de um som do Myinstants e clique em **Importar**. O nome é sugerido pelo título, e a prévia e o envio usam os primeiros cinco segundos.

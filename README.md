@@ -126,7 +126,7 @@ Não apague as imagens `rollback-*` nem o volume de teste sem necessidade. Nunca
 
 ## Chat da sala
 
-Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar um trecho de até cinco segundos para todas as salas. Cole o link da página de um som do [Myinstants](https://www.myinstants.com/pt/index/br/), use um arquivo de áudio ou grave com o microfone em HTTPS ou localhost, com permissão do navegador. O atalho `/som nome_do_som` também funciona. Os efeitos podem ser silenciados separadamente do aviso de mensagens. O host controla se a sala pode disparar efeitos. O intervalo é de 15 segundos por participante e três segundos na sala.
+Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar um trecho de até cinco segundos para todas as salas. Cole o link da página de um som do [Myinstants](https://www.myinstants.com/pt/index/br/), use um arquivo de áudio ou grave com o microfone em HTTPS ou localhost, com permissão do navegador. O atalho `/som nome_do_som` também funciona. O volume e o silêncio dos efeitos ficam no botão de áudio do chat. O host controla se a sala pode disparar efeitos. O intervalo é de 15 segundos por participante e três segundos na sala.
 
 ### Administração de mídias
 
@@ -134,7 +134,7 @@ Abra **Administração** no lobby ou acesse `/midias.html`. A página solicita a
 
 Use HTTPS ou abra a página localmente no servidor. No Docker, configure a senha mestre em `MEDIA_ADMIN_PASSWORD` no `.env`. Em uma instalação local, o servidor também aceita o verificador provisionado em `data/media-admin.sha256`. A aplicação não oferece edição da senha. Sessões administrativas duram 15 minutos e **Sair da administração** encerra a sessão.
 
-O sino ao lado de **Chat** liga ou desliga o som de novas mensagens de outras pessoas. O som começa ativado, é independente do volume da música e a escolha fica salva no navegador. O histórico, os próprios envios, avisos da sala, reações e votos não tocam o alerta.
+O botão de áudio ao lado de **Chat** abre os controles de som. Em **Notificações**, ajuste o volume ou desligue o som de novas mensagens de outras pessoas. Em **Efeitos sonoros**, faça o mesmo com os sons enviados ao chat. Os dois começam ligados, são independentes do volume da música e ficam salvos no navegador. O histórico, os próprios envios, avisos da sala, reações e votos não tocam o alerta.
 
 - **Responder** · Use a seta ↩ na mensagem. Clique na citação para localizar o original. Se ele for apagado ou sair do histórico, a citação perde o conteúdo.
 - **Mencionar** · Digite @ e escolha um nome com o mouse ou as setas e Enter. Quem for mencionado recebe um aviso dentro do aplicativo e vê a mensagem destacada. Apelidos iguais recebem o mesmo destaque.
