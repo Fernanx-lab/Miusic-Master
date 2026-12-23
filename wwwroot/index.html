@@ -11,7 +11,7 @@
   <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 
@@ -213,12 +213,29 @@
       <dialog id="chat-dialog" aria-label="Chat ampliado"></dialog>
       <section class="card chat" aria-label="Chat da sala">
         <div class="card-head chat-head"><h2>Chat</h2>
-          <button class="btn tiny" id="chat-sound" type="button" aria-label="Som de novas mensagens" aria-pressed="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8Zm4 11q2 3 4 0"/>
-              <path class="sound-off" d="M3 3l18 18"/>
-            </svg>
-          </button>
+          <details id="audio-menu">
+            <summary class="btn tiny" aria-label="Controles de áudio" title="Controles de áudio">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 9v6h4l5 4V5L8 9Z"/>
+                <path class="sound-on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>
+                <path class="sound-off" d="m17 9.5 5 5m0-5-5 5"/>
+              </svg>
+            </summary>
+            <div class="card audio-panel">
+              <h2>Áudio</h2>
+              <div class="audio-row">
+                <label><input type="checkbox" id="notify-on"> Notificações</label>
+                <input type="range" id="notify-volume" min="0" max="100" aria-label="Volume das notificações">
+                <output for="notify-volume"></output>
+              </div>
+              <div class="audio-row">
+                <label><input type="checkbox" id="effects-on"> Efeitos sonoros</label>
+                <input type="range" id="effects-volume" min="0" max="100" aria-label="Volume dos efeitos sonoros">
+                <output for="effects-volume"></output>
+              </div>
+              <p>Vale só para você e fica salvo neste navegador. O volume da música fica no player.</p>
+            </div>
+          </details>
           <details id="participants">
             <summary class="btn tiny">Participantes <span id="people-count">0</span></summary>
             <div class="card people-panel">
@@ -358,10 +375,7 @@
 </dialog>
 <dialog id="sounds-dialog" aria-labelledby="sounds-title">
   <div class="card-head"><h2 id="sounds-title">Sons do chat</h2><button class="btn tiny" id="sounds-close">Fechar</button></div>
-  <div class="sound-controls">
-    <button class="btn tiny" id="effects-mute" type="button">Silenciar efeitos</button>
-    <label class="effects-volume"><span>Volume dos efeitos</span><input id="effects-volume" type="range" min="0" max="100" value="45"></label>
-  </div>
+  <p id="effects-off" class="sound-controls" hidden>Os efeitos estão desligados para você. <button class="btn tiny" id="effects-enable" type="button">Ligar efeitos</button></p>
   <input id="sound-search" maxlength="32" aria-label="Buscar som" placeholder="Buscar som">
   <div id="sounds-list"></div><button class="btn tiny" id="sounds-more" hidden>Ver mais</button>
   <div class="sound-controls">
@@ -369,7 +383,14 @@
     <a href="https://www.myinstants.com/pt/index/br/" target="_blank" rel="noopener noreferrer">Explorar no Myinstants ↗</a>
   </div>
   <form id="sound-editor" hidden>
-    <label class="field"><span>Arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
+    <div class="field">
+      <label for="sound-link">Link do Myinstants</label>
+      <div class="sound-link-row">
+        <input id="sound-link" type="text" inputmode="url" maxlength="500" autocomplete="off" placeholder="https://www.myinstants.com/pt/instant/…">
+        <button class="btn tiny" id="sound-import" type="button">Importar</button>
+      </div>
+    </div>
+    <label class="field"><span>Ou escolha um arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
     <button class="btn tiny" id="sound-record" type="button">Gravar microfone</button>
     <label class="field"><span>Nome</span><input id="sound-name" maxlength="32" required></label>
     <label>Emoji <select id="sound-emoji"><option>🔊</option><option>🦗</option><option>👏</option><option>😂</option><option>🥁</option><option>🎺</option><option>💀</option><option>🐴</option></select></label>
@@ -402,8 +423,8 @@
 <script src="stickers.js?v=15"></script>
 <script src="sticker-gallery.js?v=2"></script>
 <script src="chat-extras.js?v=4"></script>
-<script src="soundboard.js?v=10"></script>
-<script src="chat.js?v=34"></script>
+<script src="soundboard.js?v=12"></script>
+<script src="chat.js?v=35"></script>
 <script src="photos.js?v=15"></script>
 <script src="ratings.js?v=24"></script>
 <script src="dance.js?v=6"></script>

@@ -411,6 +411,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         lock (room.Sync)
         {
             room.SetPosition(seconds, room.IsPlaying);
+            room.SeekRevision++;
         }
         return room;
     }

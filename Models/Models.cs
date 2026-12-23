@@ -126,6 +126,8 @@ public class Room
     public Track? Current { get; set; }
     public bool IsPlaying { get; set; }
     public double Position { get; set; }
+    /// <summary>Muda só quando alguém escolhe outro ponto da faixa; distingue isso da posição estimada.</summary>
+    public int SeekRevision { get; set; }
     public DateTimeOffset PositionUpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Permissions DefaultPermissions { get; set; } = new();
     public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
@@ -157,7 +159,7 @@ public class Room
         IsPlaying,
         CurrentPosition(),
         DefaultPermissions.Clone(), DislikesNeeded,
-        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner, Dance.Snapshot(), SoundsEnabled);
+        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner, Dance.Snapshot(), SoundsEnabled, SeekRevision);
 }
 
 // Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
@@ -178,7 +180,7 @@ public record RoomState(
     bool IsPlaying,
     double Position,
     Permissions DefaultPermissions, int DislikesNeeded,
-    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner, DancePulse[] Dance, bool SoundsEnabled)
+    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner, DancePulse[] Dance, bool SoundsEnabled, int SeekRevision)
 {
     // Abas anteriores à 1.3.3 leem skipVotes.length mesmo com a votação oculta.
     public string[] SkipVotes => [];
