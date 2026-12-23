@@ -86,5 +86,4 @@ public sealed class MusicRatings
     {
         if (_scores.ContainsKey(id)) Update(id, name).Name = name;
     }
-
 }

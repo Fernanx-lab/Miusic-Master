@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gerenciar mídias · MiusicMaster</title>
+  <link rel="stylesheet" href="/style.css?v=43">
+  <script defer src="/media-library.js?v=3"></script>
+</head>
+<body>
+  <main class="media-library card">
+    <header class="card-head"><h1>Gerenciar mídias</h1><a href="/">Voltar à jam</a></header>
+    <p id="media-locked">Entre com a senha mestre para gerenciar sons e figurinhas.</p>
+    <div id="media-controls" class="sound-controls" hidden>
+      <label>Tipo
+        <select id="media-kind"><option value="sound">Sons</option><option value="sticker">Figurinhas</option></select>
+      </label>
+      <button class="btn tiny" id="media-logout" hidden>Sair da administração</button>
+    </div>
+    <button class="btn primary" id="media-admin-open">Entrar</button>
+    <p id="media-status" role="status"></p>
+    <ul id="media-items" class="list"></ul>
+    <button class="btn tiny" id="media-more" hidden>Ver mais</button>
+  </main>
+  <dialog id="media-admin" aria-labelledby="media-admin-title">
+    <form id="media-login">
+      <h2 id="media-admin-title">Acesso administrativo</h2>
+      <label class="field"><span>Senha</span><input id="media-password" type="password" required autocomplete="current-password"></label>
+      <p id="media-login-status" role="status"></p>
+      <div class="dialog-actions"><button class="btn" type="button" id="media-cancel-login">Cancelar</button><button class="btn primary">Entrar</button></div>
+    </form>
+  </dialog>
+  <dialog id="media-edit" aria-labelledby="media-edit-title">
+    <form id="media-action">
+      <h2 id="media-edit-title"></h2>
+      <div id="media-edit-preview"></div>
+      <p id="media-edit-description"></p>
+      <label id="media-label-field" class="field"><span>Nome exibido</span><input id="media-label" maxlength="48"></label>
+      <div class="dialog-actions"><button class="btn" type="button" id="media-cancel">Cancelar</button><button class="btn primary" id="media-submit"></button></div>
+    </form>
+  </dialog>
+  <dialog id="media-image" aria-labelledby="media-image-title">
+    <div class="card-head"><h2 id="media-image-title"></h2><button type="button" id="media-image-close" class="btn tiny">Fechar</button></div>
+    <img alt="">
+    <p id="media-image-error" role="status" hidden>Não foi possível carregar a imagem.</p>
+  </dialog>
+</body>
+</html>

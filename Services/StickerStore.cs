@@ -9,6 +9,7 @@ public record Sticker(string Name)
 
 public class StickerStore
 {
+    private readonly SemaphoreSlim _thumbnailSlots = new(2);
     public const int MaxBytes = 5 * 1024 * 1024;
     private readonly JamDatabase _database;
 
@@ -16,6 +17,7 @@ public class StickerStore
     {
         _database = database;
         using var db = _database.Open();
+        MediaCatalog.EnsureTable(db);
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
             CREATE TABLE IF NOT EXISTS Stickers (
@@ -23,7 +25,12 @@ public class StickerStore
                 Name TEXT NOT NULL UNIQUE,
                 Mime TEXT NOT NULL,
                 Content BLOB NOT NULL
-            )
+            );
+            CREATE INDEX IF NOT EXISTS StickerNamesById ON Stickers(Id DESC, Name);
+            CREATE TABLE IF NOT EXISTS StickerThumbnails (
+                StickerId INTEGER PRIMARY KEY,
+                Content BLOB NOT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
     }
@@ -50,6 +57,81 @@ public class StickerStore
         return cmd.ExecuteScalar() != null;
     }
 
+    // Busca só os nomes e a próxima posição. Uma inserção não desloca as outras páginas.
+    public object Page(string term, long? before)
+    {
+        const int size = 18;
+        using var db = _database.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = """
+            SELECT s.Id,s.Name,a.Label FROM Stickers s INDEXED BY StickerNamesById
+            LEFT JOIN MediaAttribution a ON a.Kind='sticker' AND a.Name=s.Name
+            WHERE s.Id < $before AND (instr(s.Name,$term)>0 OR instr(lower(coalesce(a.Label,'')),$term)>0)
+            ORDER BY s.Id DESC LIMIT $limit
+            """;
+        cmd.Parameters.AddWithValue("$before", before ?? long.MaxValue);
+        cmd.Parameters.AddWithValue("$term", term.Length <= 32 ? term : "!");
+        cmd.Parameters.AddWithValue("$limit", size + 1);
+        using var rows = cmd.ExecuteReader();
+        var names = new List<string>(size);
+        var labels = new Dictionary<string, string>();
+        long? last = null;
+        while (names.Count < size && rows.Read())
+        {
+            names.Add(rows.GetString(1));
+            if (!rows.IsDBNull(2)) labels.Add(rows.GetString(1), rows.GetString(2));
+            last = rows.GetInt64(0);
+        }
+        return new { names, labels, next = names.Count == size && rows.Read() ? last : null };
+    }
+
+    public async Task<IResult> Thumbnail(string name, HttpResponse response, CancellationToken ct)
+    {
+        await _thumbnailSlots.WaitAsync(ct);
+        try
+        {
+            using var db = _database.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = """
+                SELECT s.Id, t.Content FROM Stickers s
+                LEFT JOIN StickerThumbnails t ON s.Id = t.StickerId WHERE s.Name = $name
+                """;
+            cmd.Parameters.AddWithValue("$name", name);
+            long id;
+            byte[]? thumb;
+            using (var row = cmd.ExecuteReader())
+            {
+                if (!row.Read()) return Results.NotFound();
+                id = row.GetInt64(0);
+                thumb = row.IsDBNull(1) ? null : (byte[])row[1];
+            }
+            if (thumb == null)
+            {
+                // Uma prévia estática também para GIFs. O original só é aberto ao selecionar.
+                cmd.Parameters.Clear();
+                cmd.Parameters.AddWithValue("$id", id);
+                cmd.CommandText = "SELECT Content FROM Stickers WHERE Id = $id";
+                if (cmd.ExecuteScalar() is not byte[] original) return Results.NotFound();
+                using var image = new MagickImage(original, new MagickReadSettings { FrameCount = 1 });
+                if (image.Width > 128 || image.Height > 128) image.Thumbnail(128, 128);
+                image.Strip();
+                image.Quality = 76;
+                thumb = image.ToByteArray(MagickFormat.WebP);
+                cmd.CommandText = """
+                    INSERT OR IGNORE INTO StickerThumbnails(StickerId,Content)
+                    SELECT Id,$thumb FROM Stickers WHERE Id=$id AND Name=$name AND Content=$original
+                    """;
+                cmd.Parameters.AddWithValue("$thumb", thumb);
+                cmd.Parameters.AddWithValue("$name", name);
+                cmd.Parameters.AddWithValue("$original", original);
+                cmd.ExecuteNonQuery();
+            }
+            response.Headers.CacheControl = "no-cache";
+            return Results.Bytes(thumb, "image/webp");
+        }
+        finally { _thumbnailSlots.Release(); }
+    }
+
     public IResult Read(string name, HttpResponse response)
     {
         using var db = _database.Open();
@@ -58,12 +140,12 @@ public class StickerStore
         cmd.Parameters.AddWithValue("$name", name);
         using var row = cmd.ExecuteReader();
         if (!row.Read()) return Results.NotFound();
-        response.Headers.CacheControl = "public,max-age=86400,immutable";
+        response.Headers.CacheControl = "no-cache";
         response.Headers.XContentTypeOptions = "nosniff";
         return Results.Bytes((byte[])row[1], row.GetString(0));
     }
 
-    public bool Add(string name, byte[] bytes, bool square)
+    public bool Add(string name, byte[] bytes, bool square, string? creator = null, string? owner = null)
     {
         var format = bytes switch
         {
@@ -102,7 +184,9 @@ public class StickerStore
         if (output.Length > MaxBytes) throw new InvalidDataException();
 
         using var db = _database.Open();
+        using var tx = db.BeginTransaction();
         using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO Stickers (Name, Mime, Content) VALUES ($name, $mime, $content)
             ON CONFLICT(Name) DO NOTHING
@@ -110,6 +194,9 @@ public class StickerStore
         cmd.Parameters.AddWithValue("$name", name);
         cmd.Parameters.AddWithValue("$mime", animated ? "image/gif" : "image/png");
         cmd.Parameters.AddWithValue("$content", output);
-        return cmd.ExecuteNonQuery() == 1;
+        if (cmd.ExecuteNonQuery() != 1) return false;
+        MediaCatalog.Attribute(db, tx, "sticker", name, creator, owner);
+        tx.Commit();
+        return true;
     }
 }

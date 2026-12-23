@@ -48,10 +48,11 @@ function initDance() {
   }
 
   const ink = '#140f2b', cream = '#fff4dc', gold = '#ffda61', pink = '#ff72b9';
-  const colors = ['#61dcff', '#9bee73', '#ffad47', '#f68ad6', '#a192ff', '#ff637a', '#cc97ff'];
+  const colors = ['#61dcff', '#9bee73', '#ffad47', '#f68ad6', '#a192ff', '#ff637a', '#eda869'];
   const palette = {
     x: ink, w: cream, y: gold, p: pink, m: '#61ffdb', v: '#996bff', b: '#4b47ae',
-    o: '#ff9744', c: '#62dcff', g: '#8fe365', l: '#d8ff94', r: '#fc6171', t: '#265285'
+    o: '#ff9744', c: '#62dcff', g: '#8fe365', l: '#d8ff94', r: '#fc6171', t: '#265285',
+    f: '#ae6236', h: '#f2b476', d: '#68351f'
   };
   const faces = [
     [
@@ -137,18 +138,18 @@ function initDance() {
       '     xxxxxx     '
     ], [
       '   x  xx   x    ',
-      ' x xvxcvxxxvx x ',
-      ' xvvcvvvcvvvcvx ',
-      'xxvvvvvvvvvvvvxx',
-      ' xvvwwwwwwwwvvx ',
-      'xvvwwxxwwxxwwvvx',
-      ' xvvwxxwwxxwvvx ',
-      'xvvvwwwoowwwvvvx',
-      ' xvvvxxxxxxvvvx ',
-      'xbvvvxwxxwxvvvbx',
-      ' xbvvcvbbvcvvbx ',
-      'xvbxvbvvvvbxvbvx',
-      ' xx xbxvvxbx xx ',
+      ' x xfxhfxxxfx x ',
+      ' xffhfffhfffhfx ',
+      'xxffffffffffffxx',
+      ' xffwwwwwwwwffx ',
+      'xffwwxxwwxxwwffx',
+      ' xffwxxwwxxwffx ',
+      'xfffwwwoowwwfffx',
+      ' xfffxxxxxxfffx ',
+      'xdfffxwxxwxfffdx',
+      ' xdffhfddfhffdx ',
+      'xfdxfdffffdxfdfx',
+      ' xx xdxffxdx xx ',
       '     x xx x     '
     ]
   ];
@@ -351,7 +352,7 @@ function initDance() {
     const hip = x + (i===4 ? Math.round(5*swing) : step);
     const head = x + (i===4 ? -step : step);
     const y = 44 - jump;
-    const coat = [palette.v, gold, palette.m, pink, palette.t, palette.r, palette.v][i];
+    const coat = [palette.v, gold, palette.m, pink, palette.t, palette.r, palette.f][i];
 
     if (i===5) {
       for (const side of [-1,1]) {
@@ -387,7 +388,7 @@ function initDance() {
     if (i===6) {
       for (const side of [-1,1]) {
         const tuft = head + side*6;
-        sprite(['  x  ',' xvx ','xvcvx','xvvvx'],tuft-2,top-2);
+        sprite(['  x  ',' xfx ','xfhfx','xfffx'],tuft-2,top-2);
       }
     }
     if (i===3) {

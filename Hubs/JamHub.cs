@@ -5,14 +5,14 @@ using MiusicMaster.Services;
 
 namespace MiusicMaster.Hubs;
 
-public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger, RoomEntryGuard guard) : Hub
+public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger, RoomEntryGuard guard, Soundboard soundboard) : Hub
 {
     // ---------- Entrar / sair ----------
 
     public async Task<JoinResult> CreateRoom(string name)
     {
         await HandleLeave();
-        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name);
+        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context));
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         logger.LogInformation("Sala criada");
         lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
@@ -20,9 +20,10 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task<JoinResult> JoinRoom(string code, string name)
     {
-        var target = guard.Resolve(guard.Browser(Context), () => code is { Length: <= 12 } ? rooms.Get(code) : null);
+        var browser = guard.Browser(Context);
+        var target = guard.Resolve(browser, () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name);
+        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser);
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("ChatMessage", room.Code, notice);
         await Broadcast(room);
@@ -42,14 +43,14 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     private async Task HandleLeave()
     {
-        var (room, notice, newHost) = rooms.LeaveCurrent(Context.ConnectionId);
+        var (room, notice, newHost, voteNotice) = rooms.LeaveCurrent(Context.ConnectionId);
         if (room is null) return;
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, room.Code);
         if (notice is null) return;
         await Clients.Group(room.Code).SendAsync("ChatMessage", room.Code, notice);
         if (newHost is not null)
             await Clients.Group(room.Code).SendAsync("Notice", $"{newHost} agora é o host.");
-        await Broadcast(room);
+        await Broadcast(room, voteNotice);
     }
 
     public async Task SendMessage(string text, string? gif)
@@ -57,6 +58,30 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         var (code, message) = rooms.SendMessage(Context.ConnectionId, text, gif);
         await Clients.Group(code).SendAsync("ChatMessage", code, message);
     }
+
+    public Task Reply(string text, string? gif, long replyTo) =>
+        SendChat(rooms.SendMessage(Context.ConnectionId, text, gif, replyTo));
+
+    public Task CreatePoll(string question, string[] options) =>
+        SendChat(rooms.CreatePoll(Context.ConnectionId, question, options));
+
+    public Task VotePoll(long id, int option) =>
+        SendChat(rooms.UpdatePoll(Context.ConnectionId, id, option));
+
+    public Task ClosePoll(long id) => SendChat(rooms.UpdatePoll(Context.ConnectionId, id, null));
+
+    public async Task PlaySound(string name)
+    {
+        var clip = soundboard.Find(name ?? "") ?? throw new HubException("Som não encontrado.");
+        var result = rooms.PlaySound(Context.ConnectionId, clip);
+        await Clients.Group(result.Code).SendAsync("ChatSound", result.Code, clip.Url);
+        await SendChat(result);
+    }
+
+    public Task SetSounds(bool enabled) => Broadcast(rooms.SetSounds(Context.ConnectionId, enabled));
+
+    private Task SendChat((string Code, ChatMessage Message) result) =>
+        Clients.Group(result.Code).SendAsync("ChatMessage", result.Code, result.Message);
 
     public async Task ReactToMessage(long id, string emoji)
     {
@@ -74,6 +99,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task AddTrack(string url)
     {
+        rooms.EnsureCanAdd(Context.ConnectionId);
         if (url is null || url.Length > 500 || !MusicLinkParser.TryParse(url, out var link) || link is null)
             throw new HubException("Link não reconhecido. Use um link do YouTube, YouTube Music ou Spotify.");
 
@@ -210,11 +236,30 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task Kick(string participantId)
     {
-        var (room, kicked) = rooms.Kick(Context.ConnectionId, participantId);
+        var (room, kicked, voteNotice) = rooms.Kick(Context.ConnectionId, participantId);
         await Clients.Client(kicked.ConnectionId).SendAsync("Kicked");
         await Groups.RemoveFromGroupAsync(kicked.ConnectionId, room.Code);
         await Clients.Group(room.Code).SendAsync("Notice", $"{kicked.Name} foi removido da sala.");
-        await Broadcast(room);
+        await Broadcast(room, voteNotice);
+    }
+
+    public async Task ProposeHost(string hostId)
+    {
+        var (room, notice) = rooms.ProposeHost(Context.ConnectionId, hostId);
+        await Broadcast(room, notice);
+    }
+
+    public async Task VoteHost(Guid proposalId, bool support)
+    {
+        var (room, notice) = rooms.VoteHost(Context.ConnectionId, proposalId, support);
+        await Broadcast(room, notice);
+    }
+
+    public async Task ProposeRedCard(string hostId, string targetId)
+    {
+        if (string.IsNullOrEmpty(targetId)) throw new HubException("Escolha um participante.");
+        var (room, notice) = rooms.ProposeHost(Context.ConnectionId, hostId, targetId);
+        await Broadcast(room, notice);
     }
 
     public async Task TransferHost(string participantId)
@@ -265,16 +310,14 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task Rename(string name)
     {
-        var (room, notice) = rooms.Rename(Context.ConnectionId, name);
-        if (notice is null) return;
-        await Clients.Group(room.Code).SendAsync("ChatMessage", room.Code, notice);
-        await Broadcast(room);
+        if (rooms.Rename(Context.ConnectionId, name) is { } room) await Broadcast(room);
     }
 
-    private Task Broadcast(Room room)
+    private async Task Broadcast(Room room, ChatMessage? notice = null)
     {
+        if (notice != null) await Clients.Group(room.Code).SendAsync("ChatMessage", room.Code, notice);
         RoomState snapshot;
         lock (room.Sync) { snapshot = room.Snapshot(); }
-        return Clients.Group(room.Code).SendAsync("StateUpdated", snapshot);
+        await Clients.Group(room.Code).SendAsync("StateUpdated", snapshot);
     }
 }

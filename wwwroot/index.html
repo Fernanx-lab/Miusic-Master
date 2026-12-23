@@ -8,10 +8,10 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/jam.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/jam-192.png">
-  <script src="install.js" defer></script>
+  <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -56,8 +56,8 @@
       <button id="btn-create" type="button" class="btn big"><span aria-hidden="true">＋</span> Criar nova sala</button>
     </form>
   </div>
+  <p class="hint"><a href="/midias.html">Administração</a></p>
   <p class="hint">YouTube <span>·</span> YouTube Music <span>·</span> Spotify</p>
-  <button class="btn install-app" hidden>Instalar no PC</button>
   <div class="app-version" aria-live="polite" hidden>
     <span></span><button type="button" class="btn tiny" disabled>Atualizar</button>
   </div>
@@ -87,8 +87,7 @@
       <div class="app-version" aria-live="polite" hidden>
         <span></span><button type="button" class="btn tiny" disabled>Atualizar</button>
       </div>
-      <button class="btn install-app" hidden>Instalar no PC</button>
-      <button id="btn-rename" class="btn">Mudar apelido</button>
+      <button id="btn-rename" class="btn" hidden>Mudar apelido</button>
       <button id="btn-copy-code" class="btn">#️⃣ Copiar código</button>
       <button id="btn-leave" class="btn danger-outline">Sair</button>
     </div>
@@ -214,23 +213,37 @@
       <dialog id="chat-dialog" aria-label="Chat ampliado"></dialog>
       <section class="card chat" aria-label="Chat da sala">
         <div class="card-head chat-head"><h2>Chat</h2>
+          <button class="btn tiny" id="chat-sound" type="button" aria-label="Som de novas mensagens" aria-pressed="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6 2 8H4c0-2 2-3 2-8Zm4 11q2 3 4 0"/>
+              <path class="sound-off" d="M3 3l18 18"/>
+            </svg>
+          </button>
           <details id="participants">
             <summary class="btn tiny">Participantes <span id="people-count">0</span></summary>
             <div class="card people-panel">
               <div class="card-head"><h2>Participantes</h2>
                 <button class="btn tiny" id="my-photo">Minha foto</button>
               </div>
+              <button class="btn tiny" id="propose-host" hidden>👑 Golpe de Estado</button>
               <ul id="people" class="list people"></ul>
             </div>
           </details>
           <button class="btn tiny" id="chat-expand" aria-expanded="false">Ampliar ↗</button>
         </div>
+        <section id="host-vote" aria-label="Golpe de Estado" hidden>
+          <div><strong>👑 Golpe de Estado</strong><time id="host-vote-time"></time></div>
+          <p id="host-vote-name"></p>
+          <div><span id="host-vote-count" aria-live="polite"></span><button class="btn tiny" id="host-vote-action"></button></div>
+        </section>
         <button class="btn tiny" id="chat-new" hidden>Novas mensagens ↓</button>
         <div id="chat-log" role="log" aria-label="Mensagens" tabindex="0"></div>
         <div id="gif-picker" hidden>
           <div class="media-tabs">
             <button class="btn tiny" id="tab-gifs">GIFs</button>
             <button class="btn tiny" id="tab-stickers">Figurinhas</button>
+            <button class="btn tiny" id="open-sounds" hidden>Sons</button>
+            <button class="btn tiny" id="new-poll">Enquete</button>
             <button class="btn tiny primary" id="sticker-add" hidden>+ Criar</button>
           </div>
           <input id="gif-search" placeholder="Pesquisar GIFs" aria-label="Pesquisar GIFs" maxlength="500" autocomplete="off">
@@ -239,20 +252,25 @@
           <a id="gif-credit" href="https://giphy.com/" target="_blank" rel="noopener noreferrer" hidden>Powered by GIPHY</a>
         </div>
         <div id="gif-preview" hidden>
-          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker"><img alt="" referrerpolicy="no-referrer"><span>Trocar GIF</span></button>
+          <img alt="Prévia do anexo" referrerpolicy="no-referrer">
+          <button type="button" id="gif-change" class="btn" aria-controls="gif-picker">Trocar GIF</button>
           <button type="button" id="gif-remove" class="btn danger-outline">Remover</button>
+          <button type="button" id="sticker-delete" class="btn danger-outline" hidden>Excluir da galeria</button>
         </div>
+        <div id="reply-draft" class="quote" hidden><span></span><button class="btn tiny" aria-label="Cancelar resposta">×</button></div>
+        <div id="mention-list" hidden></div>
         <form id="chat-form">
-          <button type="button" class="btn" id="gif-toggle" title="GIFs e figurinhas" aria-label="GIFs e figurinhas" aria-controls="gif-picker" aria-expanded="false">
+          <button type="button" class="btn" id="gif-toggle" title="GIFs, figurinhas e enquetes" aria-label="GIFs, figurinhas e enquetes" aria-controls="gif-picker" aria-expanded="false">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7Q3 3 7 3H17Q21 3 21 7V14L14 21H7Q3 21 3 17Z M14 21V17Q14 14 17 14H21 M7 12Q10 16 14 12"/><circle cx="8" cy="8" r=".6"/><circle cx="14" cy="8" r=".6"/></svg>
           </button>
-          <textarea id="chat-text" rows="1" placeholder="Mensagem…" aria-label="Mensagem" title="Enter envia · Shift + Enter quebra a linha" autocomplete="off" maxlength="500"></textarea>
+          <textarea id="chat-text" rows="1" placeholder="Mensagem…" aria-label="Mensagem" title="Arraste ou cole uma imagem · Enter envia · Shift + Enter quebra a linha" autocomplete="off" maxlength="500"></textarea>
           <button class="btn primary" aria-label="Enviar mensagem">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 3 22 12 3 21 6 12Z M6 12H22"/></svg>
           </button>
         </form>
       </section>
       <div class="card" id="host-panel" hidden>
+        <label class="toggle"><input type="checkbox" id="room-sounds"> Permitir efeitos sonoros na sala</label>
         <div class="card-head"><h2>👑 Painel do host</h2></div>
         <label class="toggle"><input type="checkbox" id="resenha"> 🎲 Modo Resenha</label>
         <p class="muted small">Quando a fila acabar, sorteia uma das 15 mais curtidas.</p>
@@ -268,15 +286,6 @@
     </aside>
   </div>
 </section>
-
-<dialog id="install-help" aria-labelledby="install-heading">
-  <h2 id="install-heading">Instalar o MiusicMaster</h2>
-  <p>Abra o menu <b>⋯</b> do navegador e siga o caminho correspondente.</p>
-  <p><b>Edge</b><br>Mais ferramentas → Aplicativos → Instalar este site como um aplicativo.</p>
-  <p><b>Chrome</b><br>Transmitir, salvar e compartilhar → Instalar esta página como um app.</p>
-  <p class="muted small">Se a opção não aparecer, tente abrir pelo Edge ou use um endereço HTTPS. O servidor precisa estar ligado para entrar nas salas.</p>
-  <form method="dialog" class="dialog-actions"><button class="btn primary">Fechar</button></form>
-</dialog>
 
 <dialog id="photo-dialog" aria-labelledby="photo-title">
   <form id="photo-form">
@@ -302,9 +311,8 @@
     <h2 id="rename-heading">Mudar apelido</h2>
     <label class="field">
       <span>Novo apelido</span>
-      <input id="new-name" maxlength="24" autocomplete="off" required>
+      <input id="new-name" maxlength="24" autocomplete="off" required autofocus>
     </label>
-    <p class="muted small">A mudança será anunciada no chat da sala.</p>
     <p id="rename-error" class="error" role="alert" hidden></p>
     <div class="dialog-actions">
       <button type="button" class="btn" id="rename-cancel">Cancelar</button>
@@ -333,14 +341,72 @@
     </div>
   </form>
 </dialog>
+<dialog id="poll-dialog" aria-labelledby="poll-title">
+  <form id="poll-form">
+    <h2 id="poll-title">Nova enquete</h2>
+    <input id="poll-question" maxlength="150" placeholder="Qual é a pergunta?" aria-label="Pergunta" required>
+    <div id="poll-options"></div>
+    <button class="btn tiny" type="button" id="more-options">＋ Adicionar opção</button>
+    <p class="muted small">De 2 a 5 opções. Só você pode encerrar a enquete. Ela fica aberta enquanto estiver no histórico.</p>
+    <p id="poll-error" class="error" role="alert" hidden></p>
+    <div class="dialog-actions"><button type="button" id="poll-cancel" class="btn">Cancelar</button><button class="btn primary">Publicar</button></div>
+  </form>
+</dialog>
+<dialog id="image-dialog" aria-label="Imagem do chat">
+  <img alt="Imagem ampliada">
+  <div class="dialog-actions"><button class="btn" id="image-close">Fechar</button><button class="btn primary" id="image-sticker">Transformar em figurinha</button></div>
+</dialog>
+<dialog id="sounds-dialog" aria-labelledby="sounds-title">
+  <div class="card-head"><h2 id="sounds-title">Sons do chat</h2><button class="btn tiny" id="sounds-close">Fechar</button></div>
+  <div class="sound-controls">
+    <button class="btn tiny" id="effects-mute" type="button">Silenciar efeitos</button>
+  </div>
+  <input id="sound-search" maxlength="32" aria-label="Buscar som" placeholder="Buscar som">
+  <div id="sounds-list"></div><button class="btn tiny" id="sounds-more" hidden>Ver mais</button>
+  <div class="sound-controls">
+    <button class="btn tiny primary" id="sound-new">Criar som</button>
+    <a href="https://www.myinstants.com/pt/index/br/" target="_blank" rel="noopener noreferrer">Explorar no Myinstants ↗</a>
+  </div>
+  <form id="sound-editor" hidden>
+    <label class="field"><span>Arquivo de áudio</span><input type="file" id="sound-file" accept="audio/*"></label>
+    <button class="btn tiny" id="sound-record" type="button">Gravar microfone</button>
+    <label hidden><span id="sound-duration-label">Início do trecho</span> <input id="sound-start" type="range" min="0" step="0.01"></label>
+    <label class="field"><span>Nome</span><input id="sound-name" maxlength="32" required></label>
+    <label>Emoji <select id="sound-emoji"><option>🔊</option><option>🦗</option><option>👏</option><option>😂</option><option>🥁</option><option>🎺</option><option>💀</option><option>🐴</option></select></label>
+    <div class="sound-controls"><button class="btn tiny" id="sound-preview" type="button" disabled>Ouvir trecho</button><button class="btn tiny primary" id="sound-save" disabled>Salvar</button></div>
+  </form>
+  <p id="sound-status" role="status"></p>
+</dialog>
+<dialog id="news-dialog" aria-labelledby="news-title">
+  <h2 id="news-title">Novidades</h2><div id="release-notes"></div>
+  <div class="dialog-actions"><button class="btn primary" id="news-close">Entendi</button></div>
+</dialog>
+<dialog id="action-dialog" aria-labelledby="action-title" aria-describedby="action-description action-detail">
+  <form method="dialog">
+    <div class="action-heading">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path/></svg>
+      <h2 id="action-title"></h2>
+    </div>
+    <p id="action-description"></p>
+    <p id="action-detail" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn" id="action-dismiss" value="" autofocus>Cancelar</button>
+      <button class="btn" id="action-other" value="other" hidden></button>
+      <button class="btn primary" id="action-accept" value="accept"></button>
+    </div>
+  </form>
+</dialog>
 <div id="toasts" class="toasts"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
 <script src="stickers.js?v=15"></script>
-<script src="chat.js?v=23"></script>
+<script src="sticker-gallery.js?v=2"></script>
+<script src="chat-extras.js?v=4"></script>
+<script src="soundboard.js?v=8"></script>
+<script src="chat.js?v=34"></script>
 <script src="photos.js?v=15"></script>
 <script src="ratings.js?v=24"></script>
-<script src="dance.js?v=3"></script>
-<script src="app.js?v=23"></script>
+<script src="dance.js?v=6"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

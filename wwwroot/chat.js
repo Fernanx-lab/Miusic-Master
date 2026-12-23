@@ -1,4 +1,52 @@
+function initChatSound() {
+  const button = $('#chat-sound');
+  const key = 'jam.chatSound';
+  let enabled = localStorage.getItem(key) !== '0';
+  let context;
+
+  function render() {
+    button.setAttribute('aria-pressed', String(enabled));
+    button.title = enabled ? 'Silenciar mensagens do chat' : 'Ativar som das mensagens';
+  }
+  function close() {
+    context?.close().catch(() => {});
+    context = null;
+  }
+  // A entrada na sala e o clique no sino são gestos que permitem áudio no navegador.
+  function enable() {
+    if (!enabled || !window.AudioContext) return;
+    try {
+      context ??= new AudioContext();
+      if (context.state !== 'running') context.resume().catch(() => {});
+    } catch { /* A conversa continua disponível mesmo sem saída de áudio. */ }
+  }
+  function notify() {
+    if (!enabled || context?.state !== 'running') return;
+    const now = context.currentTime;
+    const tone = context.createOscillator();
+    const gain = context.createGain();
+    tone.frequency.setValueAtTime(740, now);
+    tone.frequency.exponentialRampToValueAtTime(988, now + 0.065);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+    tone.connect(gain).connect(context.destination);
+    tone.start(now);
+    tone.stop(now + 0.25);
+  }
+  button.hidden = !window.AudioContext;
+  button.onclick = () => {
+    enabled = !enabled;
+    localStorage.setItem(key, enabled ? '1' : '0');
+    if (enabled) enable(); else close();
+    render();
+  };
+  render();
+  return {enable, close, notify};
+}
+
 function initChat() {
+  const sound = initChatSound();
   const log = $('#chat-log'), more = $('#chat-new');
   const form = $('#chat-form'), input = $('#chat-text');
   const toggle = $('#gif-toggle'), picker = $('#gif-picker'), preview = $('#gif-preview');
@@ -6,11 +54,12 @@ function initChat() {
   const credit = $('#gif-credit'), expand = $('#chat-expand');
   const dialog = $('#chat-dialog'), card = $('.chat');
   const people = $('#participants');
+  const extras = initChatExtras(input, selectMedia, showPicker, bottom);
   document.addEventListener('pointerdown', e => {
     if (people.open && !people.contains(e.target)) people.open = false;
   });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !people.open || $('#photo-dialog').open) return;
+    if (e.key !== 'Escape' || !people.open || $('#photo-dialog').open || $('#action-dialog').open) return;
     e.preventDefault();
     people.open = false;
     people.querySelector('summary').focus();
@@ -23,7 +72,8 @@ function initChat() {
     ['dj', 'DJ, aumenta'], ['kkk', 'KKK, risada'], ['danca', 'Dança, festa']
   ];
   let key = '', timer, request, selected = null;
-  let stickers = [], stickerMode = false, shortcut = '';
+  const gallery = initStickerGallery(grid, status, option);
+  let stickerMode = false, shortcut = '', exactRequest, submitAfterLookup = false;
   function fitDraft() {
     if (CSS.supports('field-sizing', 'content')) return;
     input.style.height = 'auto';
@@ -39,14 +89,20 @@ function initChat() {
       fitDraft();
     }
   }).observe(form);
+  const ownStickers = new Set();
+  const deleteSticker = $('#sticker-delete');
   const closeCreator = initStickerCreator(sticker => {
+    ownStickers.add(sticker.name);
     stickerAdded(sticker);
     selectMedia(sticker.url, ':' + sticker.name + ':');
   });
 
   function stickerAdded(sticker) {
-    if (stickers.some(item => item.name === sticker.name)) return;
-    stickers.unshift(sticker);
+    if (stickerMode && !picker.hidden && grid.scrollTop === 0) refresh();
+  }
+  function stickerRemoved(name) {
+    ownStickers.delete(name);
+    if (selected === '/api/stickers/' + name) resetDraft();
     if (stickerMode && !picker.hidden) refresh();
   }
   let pending = [];
@@ -67,12 +123,13 @@ function initChat() {
     const top = log.getBoundingClientRect().top;
     const anchor = atEnd ? null : Array.from(log.children).find(el => el.getBoundingClientRect().bottom > top);
     const offset = anchor && anchor.getBoundingClientRect().top - top;
-    if (open) {
-      dialog.append(card);
+    if (open && !dialog.open) {
+      dialog.append(card, $('#toasts'));
       dialog.showModal();
-    } else {
+    } else if (!open) {
       dialog.close();
       dialog.after(card);
+      document.body.append($('#toasts'));
     }
     expand.textContent = open ? 'Reduzir ↙' : 'Ampliar ↗';
     expand.setAttribute('aria-expanded', String(open));
@@ -131,14 +188,17 @@ function initChat() {
     const existing = Number(next?.dataset.id) === m.id;
     if (existing) {
       if (Number(next.dataset.revision) >= m.revision) return;
+      extras.remember(m);
       if (next.contains(reactionMenu)) closeReactions();
       if (!m.deleted) {
         const atEnd = nearBottom();
         paintReactions(next, m);
+        extras.paintPoll(next, m);
         if (atEnd) bottom();
         return;
       }
     }
+    if (!existing) extras.remember(m);
     const mine = m.authorId === myId;
     const follow = !initial && ((mine && !m.deleted) || nearBottom());
     const row = document.createElement('div');
@@ -165,7 +225,7 @@ function initChat() {
       remove.setAttribute('aria-label', remove.title);
       remove.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
       remove.onclick = async () => {
-        if (!confirm('Apagar esta mensagem para todos na sala? Essa ação não pode ser desfeita.')) return;
+        if (!await askAction('Apagar mensagem?', 'A mensagem será apagada para todos na sala. Essa ação não pode ser desfeita.', 'Apagar', {danger:true, icon:'trash'})) return;
         remove.disabled = true;
         try { await invoke('DeleteMessage', m.id); }
         catch { remove.disabled = false; }
@@ -193,6 +253,7 @@ function initChat() {
         else reactionMenu.scrollIntoView({block: 'nearest'});
       };
       row.append(react);
+      extras.decorate(row, m, initial);
     }
     if (m.gif) {
       const image = new Image();
@@ -213,6 +274,7 @@ function initChat() {
       counts.className = 'message-counts';
       row.append(counts);
       paintReactions(row, m);
+      extras.paintPoll(row, m);
     }
     if (existing) {
       next.replaceWith(row);
@@ -220,8 +282,12 @@ function initChat() {
       return;
     }
     log.insertBefore(row, next || null);
-    if (log.childElementCount > historyLimit) log.firstElementChild.remove();
+    if (log.childElementCount > historyLimit) {
+      extras.forget(Number(log.firstElementChild.dataset.id));
+      log.firstElementChild.remove();
+    }
     if (initial) return;
+    if (!mine && !m.isNotice && !m.deleted && !m.revision) sound.notify();
     if (follow) bottom();
     else more.hidden = false;
   }
@@ -235,14 +301,8 @@ function initChat() {
   }
 
   function join(messages) {
+    extras.clear();
     closeReactions();
-    const sender = myId;
-    fetch('/api/stickers').then(res => res.json()).then(items => {
-      if (sender !== myId) return;
-      const names = new Set(items.map(item => item.name));
-      stickers = [...stickers.filter(item => !names.has(item.name)), ...items];
-      if (stickerMode && !picker.hidden) refresh();
-    }).catch(() => toast('Não foi possível carregar as figurinhas.', true));
     joining = false;
     log.replaceChildren();
     messages.forEach(m => append(m, true));
@@ -252,6 +312,7 @@ function initChat() {
   }
 
   function selectMedia(url, title) {
+    if (selected?.startsWith('blob:')) URL.revokeObjectURL(selected);
     selected = url;
     const image = preview.querySelector('img');
     image.onerror = () => {
@@ -261,15 +322,19 @@ function initChat() {
     };
     image.src = url;
     image.title = title;
-    $('#gif-change span').textContent = url.startsWith('/api/stickers/') ? 'Trocar figurinha' : 'Trocar GIF';
+    $('#gif-change').hidden = url.startsWith('blob:');
+    $('#gif-change').textContent = url.startsWith('/api/stickers/') ? 'Trocar figurinha' : 'Trocar GIF';
     if (shortcut && input.value.endsWith(shortcut)) input.value = input.value.slice(0, -shortcut.length);
     fitDraft();
     preview.hidden = false;
+    const sticker = url.startsWith('/api/stickers/') ? url.slice('/api/stickers/'.length) : null;
+    deleteSticker.hidden = !ownStickers.has(sticker);
+    deleteSticker.onclick = () => deleteSessionMedia('sticker', sticker);
     showPicker(false);
     input.focus();
   }
 
-  function option(url, title) {
+  function option(url, title, thumbnail) {
     const button = document.createElement('button');
     button.className = 'btn';
     button.title = title;
@@ -278,7 +343,7 @@ function initChat() {
     image.alt = title;
     image.loading = 'lazy';
     image.referrerPolicy = 'no-referrer';
-    image.src = url;
+    image.src = thumbnail || url;
     button.append(image);
     if (stickerMode) {
       const label = document.createElement('span');
@@ -286,10 +351,12 @@ function initChat() {
       button.append(label);
     }
     button.onclick = () => selectMedia(url, title);
-    grid.append(button);
+    if (!thumbnail) grid.append(button);
+    return button;
   }
 
   function refresh() {
+    gallery.close();
     clearTimeout(timer);
     request?.abort();
     grid.replaceChildren();
@@ -298,10 +365,8 @@ function initChat() {
     const term = search.value.trim();
     credit.hidden = true;
     if (stickerMode) {
-      for (const sticker of stickers) {
-        if (sticker.name.includes(term.toLowerCase())) option(sticker.url, ':' + sticker.name + ':');
-      }
-      if (!grid.children.length) status.textContent = term ? 'Nenhuma figurinha encontrada.' : 'Crie a primeira figurinha para todas as salas.';
+      if (term) timer = setTimeout(() => gallery.open(term), 180);
+      else gallery.open(term);
       return;
     }
     if (/^https?:\/\//i.test(term)) {
@@ -347,6 +412,7 @@ function initChat() {
   }
 
   function showPicker(open, showStickers = false, token = '') {
+    gallery.close();
     if (open) people.open = false;
     stickerMode = showStickers;
     shortcut = token;
@@ -375,21 +441,43 @@ function initChat() {
   }).catch(() => {});
   search.oninput = () => refresh();
   input.addEventListener('paste', e => {
+    const file = e.clipboardData?.files[0];
+    if (file?.type.startsWith('image/')) {
+      e.preventDefault();
+      extras.prepare(file);
+      return;
+    }
     const url = e.clipboardData?.getData('text/plain').trim();
     if (!url || url.length > 500 || !tenorGif.test(url)) return;
     e.preventDefault();
     selectMedia(url, 'GIF do Tenor');
   });
   toggle.onclick = () => showPicker(picker.hidden);
+  $('#open-sounds').onclick = () => { showPicker(false); soundboard.open(); };
   $('#tab-gifs').onclick = () => showPicker(true);
   $('#tab-stickers').onclick = () => showPicker(true, true);
   input.oninput = () => {
+    exactRequest?.abort();
+    exactRequest = null;
+    submitAfterLookup = false;
     fitDraft();
+    extras.mentions();
     const complete = input.value.match(/(?:^|\s):([a-z0-9_-]{1,32}):$/i);
-    const exact = complete && stickers.find(item => item.name === complete[1].toLowerCase());
-    if (exact) {
-      shortcut = ':' + complete[1] + ':';
-      selectMedia(exact.url, ':' + exact.name + ':');
+    if (complete) {
+      showPicker(false);
+      const url = '/api/stickers/' + complete[1].toLowerCase();
+      const controller = exactRequest = new AbortController();
+      fetch(url, {method:'HEAD', signal:AbortSignal.any([controller.signal, AbortSignal.timeout(4000)])})
+        .then(res => {
+          if (!res.ok || controller.signal.aborted) return;
+          shortcut = ':' + complete[1] + ':';
+          selectMedia(url, shortcut);
+        }).catch(() => {}).finally(() => {
+          if (controller !== exactRequest) return;
+          exactRequest = null;
+          if (submitAfterLookup && !controller.signal.aborted) form.requestSubmit();
+          submitAfterLookup = false;
+        });
       return;
     }
     const token = input.value.match(/(?:^|\s)(:[a-z0-9_-]{0,32})$/i)?.[1];
@@ -397,11 +485,12 @@ function initChat() {
     else if (shortcut) showPicker(false);
   };
   input.onkeydown = e => {
+    if (extras.keydown(e)) return;
     if (e.key === 'Escape') showPicker(false);
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
     e.preventDefault();
-    if (shortcut && grid.firstElementChild) {
-      grid.firstElementChild.click();
+    if (shortcut && grid.querySelector('button')) {
+      grid.querySelector('button').click();
     } else if (!e.repeat) {
       form.requestSubmit();
     }
@@ -411,6 +500,7 @@ function initChat() {
   };
 
   function resetDraft() {
+    if (selected?.startsWith('blob:')) URL.revokeObjectURL(selected);
     selected = null;
     preview.hidden = true;
     preview.querySelector('img').removeAttribute('src');
@@ -420,25 +510,33 @@ function initChat() {
   $('#gif-remove').onclick = resetDraft;
   form.onsubmit = async e => {
     e.preventDefault();
-    if (!input.value.trim() && !selected) return;
+    if (exactRequest) { submitAfterLookup = true; return; }
+    if (input.getAttribute('aria-busy') === 'true') return toast('Aguarde o preparo da imagem.');
+    if ((!input.value.trim() && !selected) || form.getAttribute('aria-busy') === 'true') return;
+    form.setAttribute('aria-busy', 'true');
     const sender = myId;
     const draft = input.value, gif = selected;
     try {
-      await invoke('SendMessage', draft, gif);
+      const command = !gif && state?.soundsEnabled !== undefined && draft.trim().match(/^\/som ([a-z0-9_-]{1,32})$/i);
+      if (command) await soundboard.send(command[1].toLowerCase());
+      else await extras.send(draft, gif);
       if (myId !== sender) return;
       if (input.value === draft) input.value = '';
       fitDraft();
       if (selected === gif) resetDraft();
       input.focus();
-    } catch { /* invoke já exibiu o erro */ }
+    } catch { /* o envio já exibiu o erro */ }
+    finally { form.removeAttribute('aria-busy'); }
   };
 
   function clear() {
+    sound.close();
+    extras.clear();
     closeReactions();
     people.open = false;
     closeCreator();
     if (dialog.open) toggleSize(false);
-    stickers = [];
+    exactRequest?.abort();
     joining = false;
     pending = [];
     log.replaceChildren();
@@ -446,5 +544,6 @@ function initChat() {
     fitDraft();
     resetDraft();
   }
-  return {beginJoin() { joining = true; pending = []; }, join, receive, clear, stickerAdded};
+  return {beginJoin() { joining = true; pending = []; ownStickers.clear(); soundboard.clearOwnership(); },
+    join, receive, clear, stickerAdded, stickerRemoved, enableAudio:sound.enable};
 }

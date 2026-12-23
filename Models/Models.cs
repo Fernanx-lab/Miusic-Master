@@ -59,6 +59,12 @@ public class Participant
     public Guid MediaToken { get; } = Guid.NewGuid();
     public ParticipantPhoto? Photo { get; set; }
     public DateTimeOffset LastMessageAt { get; set; }
+    public DateTimeOffset LastSoundAt { get; set; }
+    public DateTimeOffset LastImageAt { get; set; }
+    public DateTimeOffset NextHostProposal { get; set; }
+    public DateTimeOffset RedCardUntil { get; set; }
+    public Guid? BrowserId { get; init; }
+    public bool Suspended => RedCardUntil > DateTimeOffset.UtcNow;
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public required string ConnectionId { get; set; }
     public required string Name { get; set; }
@@ -82,19 +88,38 @@ public class Track
     public DateTimeOffset AddedAt { get; init; } = DateTimeOffset.UtcNow;
 }
 
+public sealed class HostVote(string candidateId, string? redCardTarget = null)
+{
+    public string? RedCardTarget { get; } = redCardTarget;
+    public Guid Id { get; } = Guid.NewGuid();
+    public string CandidateId { get; } = candidateId;
+    public HashSet<string> Supporters { get; } = [candidateId];
+    public DateTimeOffset Deadline { get; } = DateTimeOffset.UtcNow.AddMinutes(2);
+}
+
+public record HostVoteState(Guid Id, string CandidateId, string[] Supporters, int Needed, int RemainingMs, string? RedCardTarget);
+
 public class Room
 {
+    public bool SoundsEnabled { get; set; } = true;
+    public DateTimeOffset LastSoundAt { get; set; }
     public DanceFloor Dance { get; } = new();
     public MusicRatings Ratings { get; } = new();
     public bool AutoSkipDislikes { get; set; } = true;
     public bool Resenha { get; set; }
     public string? RouletteWinner { get; set; }
     public Dictionary<long, Dictionary<string, string>> MessageVotes { get; } = new();
+    public Dictionary<long, Dictionary<string, int>> PollVotes { get; } = new();
+    public Dictionary<Guid, FileStream> ChatImages { get; } = new();
+    public Dictionary<Guid, DateTimeOffset> RedCards { get; } = new();
     public List<ChatMessage> Messages { get; } = [];
     public int DislikesNeeded => (int)Math.Ceiling(Participants.Count * 0.7m);
     public long LastMessageId { get; set; }
     public required string Code { get; init; }
     public string HostId { get; set; } = "";
+    public HostVote? Proposal { get; set; }
+    public int HostVotesNeeded => (int)Math.Ceiling(Participants.Count * 0.7m);
+    public HostVote? ActiveProposal => Proposal is { } vote && vote.Deadline > DateTimeOffset.UtcNow ? vote : null;
     public List<Participant> Participants { get; } = [];
     public List<Track> Queue { get; } = [];
     public List<Track> History { get; } = [];
@@ -122,14 +147,17 @@ public class Room
     public RoomState Snapshot() => new(
         Code,
         HostId,
-        Participants.Select(p => new ParticipantDto(p.Id, p.Name, p.IsHost, p.Permissions.Clone(), p.JoinedAt, p.Photo?.Id)).ToList(),
+        ActiveProposal is { } vote ? new HostVoteState(vote.Id, vote.CandidateId, vote.Supporters.ToArray(),
+            HostVotesNeeded, (int)(vote.Deadline - DateTimeOffset.UtcNow).TotalMilliseconds, vote.RedCardTarget) : null,
+        Participants.Select(p => new ParticipantDto(p.Id, p.Name, p.IsHost, p.Permissions.Clone(), p.JoinedAt, p.Photo?.Id,
+            p.Suspended ? (int)(p.RedCardUntil - DateTimeOffset.UtcNow).TotalMilliseconds : 0)).ToList(),
         Queue.ToList(),
         History.TakeLast(10).ToList(),
         Current,
         IsPlaying,
         CurrentPosition(),
         DefaultPermissions.Clone(), DislikesNeeded,
-        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner, Dance.Snapshot());
+        AutoSkipDislikes, Ratings.Totals(Current), Resenha, RouletteWinner, Dance.Snapshot(), SoundsEnabled);
 }
 
 // Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
@@ -137,11 +165,12 @@ public record RoomPreview(int Count, TrackPreview? Track);
 public record TrackPreview(string Title, string? Author, string? Thumbnail, bool Playing);
 
 public record ParticipantPhoto(Guid Id, byte[] Bytes);
-public record ParticipantDto(string Id, string Name, bool IsHost, Permissions Permissions, DateTimeOffset JoinedAt, Guid? PhotoId);
+public record ParticipantDto(string Id, string Name, bool IsHost, Permissions Permissions, DateTimeOffset JoinedAt, Guid? PhotoId, int RedCardMs);
 
 public record RoomState(
     string Code,
     string HostId,
+    HostVoteState? HostVote,
     IReadOnlyList<ParticipantDto> Participants,
     IReadOnlyList<Track> Queue,
     IReadOnlyList<Track> History,
@@ -149,14 +178,16 @@ public record RoomState(
     bool IsPlaying,
     double Position,
     Permissions DefaultPermissions, int DislikesNeeded,
-    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner, DancePulse[] Dance)
+    bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, string? RouletteWinner, DancePulse[] Dance, bool SoundsEnabled)
 {
     // Abas anteriores à 1.3.3 leem skipVotes.length mesmo com a votação oculta.
     public string[] SkipVotes => [];
 }
 
+public record ChatPoll(string[] Options, int[] Counts, bool Closed = false);
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
-    bool IsNotice = false, bool Deleted = false, Dictionary<string, int>? Reactions = null, int Revision = 0);
+    bool IsNotice = false, bool Deleted = false, Dictionary<string, int>? Reactions = null, int Revision = 0,
+    long? ReplyTo = null, string[]? Mentions = null, Guid? ImageId = null, ChatPoll? Poll = null);
 public record JoinResult(string ParticipantId, RoomState State, ChatMessage[] Messages, Guid MediaToken);
 
 /// <summary>Resultado da importação de playlist: quantas entraram, quantas a playlist tinha e por que parou.</summary>
