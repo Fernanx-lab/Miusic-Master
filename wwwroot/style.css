@@ -176,8 +176,6 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
 .app-version .btn:enabled { background: #694adc; border-color: #947aff; color: white; }
 .app-version .btn:enabled:hover { background: #7959eb; }
 .np-meta { min-width: 0; overflow-wrap: anywhere; }
-.player-options { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-#compact-player { color: #d0c5ff; min-height: 32px; }
 .np-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
 .np-label { font-size: 11px; color: var(--accent-2); text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
 .np-title { font-size: 18px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; }
@@ -188,6 +186,22 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
 .badge.spotify { background: rgba(29,185,84,.15); color: #4ade80; }
 
 .player-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #000; }
+.video-toolbar { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; z-index: 2; }
+#compact-player {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding-inline: 10px;
+  border-radius: 12px; border-color: rgba(255, 255, 255, .28);
+  background: rgba(18, 16, 30, .62); color: #fff;
+  backdrop-filter: blur(10px) saturate(145%);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, .24), inset 0 1px rgba(255, 255, 255, .14);
+}
+#compact-player:hover { background: rgba(18, 16, 30, .78); }
+#compact-player:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+#compact-player .expand-video, .compact #compact-player .reduce-video { display: none; }
+.compact #compact-player .expand-video { display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .video-toolbar { opacity: 0; pointer-events: none; }
+  .player-wrap:hover .video-toolbar, .video-toolbar:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+}
 .player.yt { aspect-ratio: 16 / 9; min-height: 200px; }
 .player.yt iframe, .player.yt > div { display: block; width: 100%; height: 100%; min-height: 200px; }
 .player-layout.compact:has(#yt-wrap:not([hidden])) .player-wrap { width: min(100%, 240px); margin-inline: auto; }
@@ -196,11 +210,9 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
   .player-layout.compact:has(#yt-wrap:not([hidden])) { display: grid; grid-template-columns: 240px minmax(0,1fr); align-items: center; gap: 20px; }
   .compact:has(#yt-wrap:not([hidden])) .player-wrap { grid-area: 1 / 1; }
   .compact:has(#yt-wrap:not([hidden])) .np-head { grid-column: 2; flex-direction: column; margin: 0; }
-  .compact:has(#yt-wrap:not([hidden])) .player-options { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 @container (max-width: 400px) {
   .np-head { flex-direction: column; }
-  .player-options { flex-direction: row; flex-wrap: wrap; align-items: center; }
 }
 .player.sp { min-height: 152px; background: var(--bg-2); }
 .player.sp iframe { width: 100%; border: 0; display: block; }
@@ -339,9 +351,21 @@ input:not([type]):focus, textarea:focus { border-color: var(--accent); box-shado
   border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 13px;
 }
 #resenha-ranking:disabled { opacity: .5; }
-#discovery-list li { background: var(--bg-2); border-radius: 9px; padding: 8px 12px; overflow-wrap: anywhere; }
+#discovery-list li {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  background: var(--bg-2); border-radius: 9px; padding: 8px 12px; overflow-wrap: anywhere;
+}
+.discovery-thumb {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden;
+  border-radius: 6px; background: var(--card-2); color: var(--muted);
+}
+.discovery-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #discovery-list a { color: var(--text); }
 #discovery-list small { display: block; color: var(--muted); margin-top: 3px; }
+@media (max-width: 540px) {
+  #discovery-list li { grid-template-columns: 56px minmax(0, 1fr); }
+  #discovery-list .btn { grid-column: 2; justify-self: start; }
+}
 #room-dj bdi { font-weight: 700; }
 #awards[open] #room-dj { display: none; }
 #room-dj span { white-space: nowrap; }

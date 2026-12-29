@@ -11,7 +11,7 @@
   <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=49">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
 
@@ -104,13 +104,21 @@
             <div class="np-title" id="np-title">Nada tocando</div>
             <div class="np-sub" id="np-sub">Adicione um link para começar</div>
           </div>
-          <div class="player-options">
-            <span class="badge" id="np-provider" hidden></span>
-            <button class="btn tiny" id="compact-player" aria-controls="yt-wrap" aria-pressed="false" hidden>Minimizar vídeo</button>
-          </div>
+          <span class="badge" id="np-provider" hidden></span>
         </div>
 
         <div class="player-wrap">
+          <div class="video-toolbar" id="video-toolbar" hidden>
+            <button class="btn tiny" type="button" id="compact-player" aria-controls="yt-wrap">
+              <svg class="reduce-video" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 4l5 5M3 9h6V3m11 1-5 5m0-6v6h6M4 20l5-5m-6 0h6v6m11-1-5-5m0 6v-6h6"/>
+              </svg>
+              <svg class="expand-video" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 3H3v6m12-6h6v6m0 6v6h-6m-6 0H3v-6"/>
+              </svg>
+              <span id="compact-player-label">Reduzir vídeo</span>
+            </button>
+          </div>
           <div id="yt-wrap" class="player yt" hidden><div id="yt-player"></div></div>
           <div id="sp-wrap" class="player sp" hidden><div id="sp-player"></div></div>
           <div id="player-empty" class="player empty">
@@ -425,8 +433,8 @@
 <script src="soundboard.js?v=10"></script>
 <script src="chat.js?v=36"></script>
 <script src="photos.js?v=16"></script>
-<script src="ratings.js?v=28"></script>
+<script src="ratings.js?v=29"></script>
 <script src="dance.js?v=7"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>

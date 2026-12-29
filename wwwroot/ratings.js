@@ -7,6 +7,7 @@ function initRatings() {
   let selection = 'queue', trackId, participant, choice = 0;
   let timer, request = 0, lastRevision, mayAdd;
   let discoveryKey = null, discoveryRequest, shownSuggestions = '';
+  let pendingDiscoveryAdds = new Set();
 
   function paint() {
     const totals = state.reactions;
@@ -94,22 +95,76 @@ function initRatings() {
       : 'Sem sugestões disponíveis. Adicione uma música para continuar.';
     if (discoveryStatus.textContent !== message) discoveryStatus.textContent = message;
     const signature = JSON.stringify(suggestions);
-    if (shownSuggestions === signature) return;
-    shownSuggestions = signature;
-    discoveryList.hidden = !suggestions?.length;
-    discoveryList.replaceChildren(...(suggestions || []).map(song => {
-      const row = document.createElement('li');
-      const link = document.createElement('a');
-      link.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(song.videoId);
-      link.textContent = song.title;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.title = 'Abrir no YouTube';
-      const artist = document.createElement('small');
-      artist.textContent = song.channel;
-      row.append(link, artist);
-      return row;
-    }));
+    if (shownSuggestions !== signature) {
+      shownSuggestions = signature;
+      discoveryList.hidden = !suggestions?.length;
+      discoveryList.replaceChildren(...(suggestions || []).map(discoveryItem));
+    }
+    updateDiscoveryActions();
+  }
+
+  function discoveryItem(song) {
+    const row = document.createElement('li');
+    const videoId = encodeURIComponent(song.videoId);
+    const thumbnail = document.createElement('span');
+    thumbnail.className = 'discovery-thumb';
+    thumbnail.setAttribute('aria-hidden', 'true');
+    thumbnail.textContent = '♫';
+    const image = document.createElement('img');
+    image.alt = '';
+    image.loading = 'lazy';
+    image.onerror = () => image.remove();
+    image.src = song.thumbnail || 'https://i.ytimg.com/vi/' + videoId + '/mqdefault.jpg';
+    thumbnail.append(image);
+
+    const info = document.createElement('div');
+    const link = document.createElement('a');
+    link.href = 'https://www.youtube.com/watch?v=' + videoId;
+    link.textContent = song.title;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = 'Abrir no YouTube';
+    const artist = document.createElement('small');
+    artist.textContent = song.channel;
+    info.append(link, artist);
+
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'btn tiny';
+    add.dataset.videoId = song.videoId;
+    add.dataset.title = song.title;
+    add.onclick = async () => {
+      const pending = pendingDiscoveryAdds;
+      pending.add(song.videoId);
+      updateDiscoveryActions();
+      try {
+        await invoke('QueueDiscovered', song.videoId);
+        if (pending === pendingDiscoveryAdds) toast('Música adicionada!');
+      } catch { /* invoke exibe o erro */ }
+      finally {
+        pending.delete(song.videoId);
+        if (pending === pendingDiscoveryAdds && state) updateDiscoveryActions();
+      }
+    };
+    row.append(thumbnail, info, add);
+    return row;
+  }
+
+  function updateDiscoveryActions() {
+    const allowed = can('addTracks');
+    const current = state.current?.provider !== 'spotify' ? state.current?.externalId : null;
+    const queued = new Set(state.queue.filter(track => track.provider !== 'spotify').map(track => track.externalId));
+    for (const button of discoveryList.querySelectorAll('button[data-video-id]')) {
+      const { videoId, title } = button.dataset;
+      const playing = current === videoId, inQueue = queued.has(videoId), pending = pendingDiscoveryAdds.has(videoId);
+      const status = playing ? 'Tocando' : inQueue ? 'Na fila' : pending ? 'Adicionando…' : 'Adicionar à fila';
+      button.hidden = !allowed;
+      button.disabled = playing || inQueue || pending;
+      if (button.textContent !== status) {
+        button.textContent = status;
+        button.setAttribute('aria-label', status + ': ' + title);
+      }
+    }
   }
 
   async function refreshDiscovery() {
@@ -252,6 +307,7 @@ function initRatings() {
     discoveryRequest?.abort();
     discoveryRequest = null;
     shownSuggestions = '';
+    pendingDiscoveryAdds = new Set();
     discoveryCard.hidden = true;
     discoveryList.replaceChildren();
   }
