@@ -22,6 +22,7 @@ public class HubRateLimitFilter(IConfiguration config, ILogger<HubRateLimitFilte
         ["JoinRoom"] = "entrar",
         ["AddTrack"] = "adicionar",
         ["QueueRanked"] = "adicionar",
+        ["QueueDiscovered"] = "adicionar",
         ["QueueWeekly"] = "adicionar",
         ["SearchYouTube"] = "buscar",
         ["ImportPlaylist"] = "importar",

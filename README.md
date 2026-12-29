@@ -194,7 +194,7 @@ O ranking conta o voto mais recente de cada navegador por música. Um cookie an�
 
 **Modo Resenha** · No painel, o host pode ativar o sorteio automático e escolher o ranking geral (padrão) ou o da semana. Quando a fila termina, a sala sorteia entre todas as faixas com mais curtidas do que dislikes no ranking escolhido. Cada ranking tem uma rodada própria na sala e cada faixa sai uma vez por rodada. A rodada semanal reinicia junto com o ranking da semana, às segundas-feiras à 0h de Brasília. Se nenhuma faixa estiver elegível, a sala aguarda uma inclusão manual ou uma troca de ranking. Desligar o modo preserva a música atual e o progresso das rodadas. Faixas automáticas não dão títulos a ninguém.
 
-**Descobrir semelhantes** · O host pode mostrar para a sala sugestões de faixas novas com links para o YouTube. A busca usa os tópicos e, quando faltam tópicos, os artistas das faixas mais bem votadas no ranking escolhido. Faixas já avaliadas, na fila ou no histórico recente da sala ficam fora das sugestões. A busca é atualizada periodicamente enquanto ativa. Se a busca estiver indisponível ou não encontrar opções, a sala usa o sorteio do ranking ao fim da fila.
+**Descobrir semelhantes** · O host pode mostrar para a sala sugestões de faixas novas com miniaturas e links para o YouTube. Quem tem permissão para adicionar músicas pode usar **Adicionar à fila** em cada sugestão. Se a sala estiver sem música, a faixa começa a tocar ao ser adicionada. A busca usa os tópicos e, quando faltam tópicos, os artistas das faixas mais bem votadas no ranking escolhido. Faixas já avaliadas, na fila ou no histórico recente da sala ficam fora das próximas sugestões. A busca é atualizada periodicamente enquanto ativa. Se a busca estiver indisponível ou não encontrar opções, a sala usa o sorteio do ranking ao fim da fila.
 
 **Roleta musical** · O host sorteia uma pessoa com permissão e espaço para adicionar músicas, incluindo o próprio host. A próxima inclusão dessa pessoa passa à frente da fila sem interromper a reprodução. Em playlists, só a primeira faixa ganha prioridade. O host pode cancelar o sorteio. Se a pessoa sair ou perder a permissão, a prioridade expira.
 
@@ -250,7 +250,7 @@ A cota grátis é de 10.000 unidades por dia: cada busca nova gasta ~101 (dá um
 
 ### Vídeo compacto
 
-Durante uma faixa do YouTube, clique em **Minimizar vídeo** ou **Ampliar vídeo**. O vídeo continua tocando e a preferência fica salva só no navegador de quem fez a alteração.
+Passe o mouse sobre o vídeo do YouTube para mostrar **Reduzir vídeo** ou **Ampliar vídeo** no canto superior direito. O controle também aparece pelo teclado e fica visível em telas de toque. O vídeo continua tocando e a preferência de tamanho fica salva no navegador.
 
 ### Volume individual
 

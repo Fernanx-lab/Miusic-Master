@@ -511,15 +511,14 @@ function initRoom() {
     $('#participants').open = false;
     invoke('ProposeHost', hostId).catch(() => {});
   };
-  const compact = $('#compact-player');
+  const compact = $('#compact-player'), playerLayout = $('.player-layout');
   function setCompact(enabled) {
-    $('.player-layout').classList.toggle('compact', enabled);
-    compact.setAttribute('aria-pressed', String(enabled));
-    compact.textContent = enabled ? 'Ampliar vídeo' : 'Minimizar vídeo';
+    playerLayout.classList.toggle('compact', enabled);
+    $('#compact-player-label').textContent = enabled ? 'Ampliar vídeo' : 'Reduzir vídeo';
   }
   setCompact(localStorage.getItem('jam.compact') === '1');
   compact.onclick = () => {
-    const enabled = compact.getAttribute('aria-pressed') !== 'true';
+    const enabled = !playerLayout.classList.contains('compact');
     setCompact(enabled);
     localStorage.setItem('jam.compact', enabled ? '1' : '0');
   };
@@ -773,7 +772,7 @@ function render() {
 
   // tocando agora
   const cur = s.current;
-  $('#compact-player').hidden = !cur || cur.provider === 'spotify';
+  $('#video-toolbar').hidden = !cur || cur.provider === 'spotify';
   $('#np-title').textContent = cur ? cur.title : 'Nada tocando';
   $('#np-sub').textContent = cur
     ? `${cur.author ? cur.author + ' · ' : ''}adicionado por ${cur.addedByName}`

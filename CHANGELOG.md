@@ -6,6 +6,11 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.6.1 · Sugestões direto na fila
+
+- Em **Descobrir semelhantes**, cada sugestão mostra miniatura e o botão **Adicionar à fila**, para quem tem permissão de adicionar músicas. Se a sala estiver sem música, a faixa começa a tocar.
+- **Reduzir vídeo** e **Ampliar vídeo** ficam sobre o canto do vídeo: aparecem ao passar o mouse ou pelo teclado, e ficam sempre visíveis em telas de toque.
+
 ## v1.6.0 · Resenha sem repetição e votações
 
 - O **Modo Resenha** sorteia entre todas as músicas com mais curtidas do que dislikes, sem repetir na mesma rodada. O host escolhe o ranking geral ou o da semana.

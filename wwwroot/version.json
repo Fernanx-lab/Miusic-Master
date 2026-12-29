@@ -1,6 +1,10 @@
 {
-  "version": "1.6.0",
+  "version": "1.6.1",
   "releases": [
+    { "version": "1.6.1", "items": [
+      "➕ Em Descobrir semelhantes, cada sugestão tem miniatura e o botão Adicionar à fila.",
+      "O botão de reduzir ou ampliar o vídeo fica sobre o próprio vídeo e aparece ao passar o mouse."
+    ] },
     { "version": "1.6.0", "items": [
       "🎲 O Modo Resenha sorteia entre todas as músicas com mais curtidas do que dislikes, sem repetir na mesma rodada. O host escolhe o ranking geral ou o da semana.",
       "🔎 O host pode ativar Descobrir semelhantes para mostrar à sala links de músicas parecidas com as mais bem votadas.",

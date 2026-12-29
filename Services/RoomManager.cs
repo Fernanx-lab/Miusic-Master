@@ -279,6 +279,27 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         return room;
     }
 
+    public Room QueueDiscovered(string connectionId, string videoId)
+    {
+        var (room, me) = Require(connectionId);
+        lock (room.Sync)
+        {
+            var suggestion = room.DiscoveryEnabled
+                ? room.DiscoverySuggestions?.FirstOrDefault(song => song.VideoId == videoId)
+                : null;
+            if (suggestion is null) throw new HubException("A música saiu das sugestões.");
+            if ((room.Current is { } current && MatchesYouTube(current)) || room.Queue.Any(MatchesYouTube))
+                throw new HubException("Essa música já está na fila ou tocando.");
+
+            var link = new ParsedLink(Provider.YouTube, suggestion.VideoId, $"https://www.youtube.com/watch?v={suggestion.VideoId}");
+            var meta = new TrackMetadata(suggestion.Title, suggestion.Channel, suggestion.Thumbnail);
+            Enqueue(room, me, NewTrack(link, meta, me));
+        }
+        return room;
+
+        bool MatchesYouTube(Track track) => track.Provider != Provider.Spotify && track.ExternalId == videoId;
+    }
+
     public Room AddTrack(string connectionId, ParsedLink link, TrackMetadata meta)
     {
         var (room, me) = Require(connectionId);
