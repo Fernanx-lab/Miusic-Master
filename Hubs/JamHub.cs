@@ -201,6 +201,8 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public Task SetDiscovery(bool enabled) => Broadcast(rooms.SetDiscovery(Context.ConnectionId, enabled));
 
+    public Task QueueDiscovered(string videoId) => Broadcast(rooms.QueueDiscovered(Context.ConnectionId, videoId));
+
     public async Task Roulette(bool draw) => await Broadcast(rooms.Roulette(Context.ConnectionId, draw));
 
     public async Task QueueRanked(string trackId, bool liked) =>

@@ -73,7 +73,9 @@ public class YouTubeDataService(HttpClient http, IMemoryCache cache, IConfigurat
 
         var results = await SearchAsync(query, ct);
         return results.Where(song => MusicLinkParser.IsYouTubeVideoId(song.VideoId) && !videoIds.Contains(song.VideoId))
-            .DistinctBy(song => song.VideoId).Select(song => new MusicSuggestion(song.VideoId, song.Title, song.Channel)).ToArray();
+            .DistinctBy(song => song.VideoId)
+            .Select(song => new MusicSuggestion(song.VideoId, song.Title, song.Channel, song.Thumbnail))
+            .ToArray();
     }
 
     public async Task<IReadOnlyList<YouTubeSearchResult>> SearchAsync(string query, CancellationToken ct)

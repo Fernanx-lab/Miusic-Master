@@ -206,7 +206,7 @@ public record RoomState(
 }
 
 public record DiscoveryState(bool Enabled, MusicSuggestion[]? Suggestions, bool UsesRanking);
-public record MusicSuggestion(string VideoId, string Title, string Channel);
+public record MusicSuggestion(string VideoId, string Title, string Channel, string? Thumbnail);
 
 public record ChatPoll(string[] Options, int[] Counts, bool Closed = false);
 public record ChatMessage(long Id, string AuthorId, string Author, string Text, string? Gif, DateTimeOffset SentAt,
