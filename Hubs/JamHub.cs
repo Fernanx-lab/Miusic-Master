@@ -7,12 +7,18 @@ namespace MiusicMaster.Hubs;
 
 public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger, RoomEntryGuard guard, Soundboard soundboard) : Hub
 {
+    private string? ClientIp()
+    {
+        var ip = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        return ip is { IsIPv4MappedToIPv6: true } ? ip.MapToIPv4().ToString() : ip?.ToString();
+    }
+
     // ---------- Entrar / sair ----------
 
     public async Task<JoinResult> CreateRoom(string name)
     {
         await HandleLeave();
-        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context));
+        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context), ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         logger.LogInformation("Sala criada");
         lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
@@ -23,7 +29,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         var browser = guard.Browser(Context);
         var target = guard.Resolve(browser, () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser);
+        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser, ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("ChatMessage", room.Code, notice);
         await Broadcast(room);
@@ -165,6 +171,8 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task SkipOwnTrack(string trackId) =>
         await Broadcast(rooms.SkipOwnTrack(Context.ConnectionId, trackId));
 
+    public Task SetBandVisible(bool visible) => Broadcast(rooms.SetBandVisible(Context.ConnectionId, visible));
+
     public async Task Dance(int mask)
     {
         var room = rooms.Dance(Context.ConnectionId, mask);
@@ -174,7 +182,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         await Task.Delay(80);
         DancePulse[] pulses;
         lock (room.Sync) pulses = room.Dance.Snapshot(flush: true);
-        await Clients.Group(room.Code).SendAsync("DancePulse", room.Code, pulses);
+        if (pulses.Length > 0) await Clients.Group(room.Code).SendAsync("DancePulse", room.Code, pulses);
     }
 
     public async Task SetAutoSkipDislikes(bool enabled) =>
@@ -189,6 +197,10 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task SetResenha(bool enabled) => await Broadcast(rooms.SetResenha(Context.ConnectionId, enabled));
 
+    public async Task SetResenhaWeekly(bool weekly) => await Broadcast(rooms.SetResenhaWeekly(Context.ConnectionId, weekly));
+
+    public Task SetDiscovery(bool enabled) => Broadcast(rooms.SetDiscovery(Context.ConnectionId, enabled));
+
     public async Task Roulette(bool draw) => await Broadcast(rooms.Roulette(Context.ConnectionId, draw));
 
     public async Task QueueRanked(string trackId, bool liked) =>
@@ -196,12 +208,12 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
 
     public async Task React(string trackId, int choice)
     {
-        var (room, totals, skipped) = rooms.React(Context.ConnectionId, trackId, choice);
+        var (room, totals, skipped) = rooms.React(Context.ConnectionId, trackId, choice, guard.TryVoter(Context));
         if (totals is null) return;
         await Clients.Group(room.Code).SendAsync("Reactions", totals, choice);
         if (!skipped) return;
         await Broadcast(room);
-        await Clients.Group(room.Code).SendAsync("Notice", "A sala pulou a música por rejeição de pelo menos 70%.");
+        await Clients.Group(room.Code).SendAsync("Notice", $"A sala pulou a música por rejeição de pelo menos {Room.ApprovalPercent}%.");
     }
 
     public async Task PlayTrack(string trackId) => await Broadcast(rooms.PlayTrack(Context.ConnectionId, trackId));

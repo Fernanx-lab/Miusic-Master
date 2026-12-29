@@ -49,4 +49,10 @@ public sealed class DanceFloor
         if (flush) _pending = 0;
         return pulses.ToArray();
     }
+
+    public void Stop()
+    {
+        _pending = 0;
+        foreach (var dancer in _dancers) dancer.End = 0;
+    }
 }

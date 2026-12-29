@@ -228,13 +228,13 @@ function initChat() {
     if (m.isNotice) {
       row.className = 'chat-notice';
       row.append(time);
-    } else row.append(author, time);
+    } else row.append(photos.chatAvatar(m.authorId, m.author), author, time);
     if (m.deleted) {
       const notice = document.createElement('div');
       notice.className = 'deleted';
       notice.textContent = 'Mensagem apagada';
       row.append(notice);
-    } else if (mine && !m.isNotice) {
+    } else if (!m.isNotice) {
       const remove = document.createElement('button');
       remove.className = 'delete-message';
       remove.title = 'Apagar mensagem';

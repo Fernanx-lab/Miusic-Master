@@ -4,18 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gerenciar mídias · MiusicMaster</title>
-  <link rel="stylesheet" href="/style.css?v=43">
-  <script defer src="/media-library.js?v=3"></script>
+  <link rel="stylesheet" href="/style.css?v=53">
+  <script defer src="/media-library.js?v=7"></script>
 </head>
 <body>
   <main class="media-library card">
-    <header class="card-head"><h1>Gerenciar mídias</h1><a href="/">Voltar à jam</a></header>
+    <header class="card-head">
+      <h1>Gerenciar mídias</h1>
+      <div class="sound-actions">
+        <a href="/">Voltar à jam</a>
+        <button class="btn tiny" type="button" id="media-logout" hidden>Sair da administração</button>
+      </div>
+    </header>
+    <section id="admin-rooms" aria-labelledby="admin-rooms-title" hidden>
+      <div class="card-head">
+        <h2 id="admin-rooms-title">Salas abertas</h2>
+        <button class="btn tiny" type="button" id="admin-rooms-refresh">Atualizar</button>
+      </div>
+      <p class="muted small" id="admin-rooms-status" role="status"></p>
+      <div id="admin-room-list"></div>
+    </section>
+    <section id="admin-machines" aria-labelledby="admin-machines-title" hidden>
+      <div class="card-head">
+        <h2 id="admin-machines-title" tabindex="-1">Máquinas cadastradas</h2>
+        <button class="btn tiny" type="button" id="machine-add">Cadastrar máquina</button>
+      </div>
+      <p class="muted small" id="admin-machines-status" role="status"></p>
+      <ul class="list" id="admin-machine-list"></ul>
+    </section>
     <p id="media-locked">Entre com a senha mestre para gerenciar sons e figurinhas.</p>
     <div id="media-controls" class="sound-controls" hidden>
       <label>Tipo
         <select id="media-kind"><option value="sound">Sons</option><option value="sticker">Figurinhas</option></select>
       </label>
-      <button class="btn tiny" id="media-logout" hidden>Sair da administração</button>
     </div>
     <button class="btn primary" id="media-admin-open">Entrar</button>
     <p id="media-status" role="status"></p>
@@ -28,6 +49,27 @@
       <label class="field"><span>Senha</span><input id="media-password" type="password" required autocomplete="current-password"></label>
       <p id="media-login-status" role="status"></p>
       <div class="dialog-actions"><button class="btn" type="button" id="media-cancel-login">Cancelar</button><button class="btn primary">Entrar</button></div>
+    </form>
+  </dialog>
+  <dialog id="machine-editor" aria-labelledby="machine-editor-title">
+    <form id="machine-form">
+      <h2 id="machine-editor-title">Editar nome da máquina</h2>
+      <p class="muted" id="machine-ip-readonly">IP da conexão <code id="machine-ip"></code></p>
+      <label class="field" id="machine-ip-field" hidden>
+        <span>Endereço IP</span>
+        <input id="machine-ip-input" type="text" maxlength="64" placeholder="Ex. 192.168.1.20" autocomplete="off" autocapitalize="none" spellcheck="false">
+      </label>
+      <label class="field" id="machine-name-field">
+        <span>Nome da máquina</span>
+        <input id="machine-name" type="text" maxlength="64" autocomplete="off" aria-describedby="machine-help">
+      </label>
+      <p class="muted small" id="machine-help">Deixe o nome em branco para voltar a mostrar o IP na lista.</p>
+      <p id="machine-remove-description" hidden></p>
+      <p class="muted small" id="machine-status" role="status"></p>
+      <div class="dialog-actions">
+        <button class="btn" type="button" id="machine-cancel">Cancelar</button>
+        <button class="btn primary" id="machine-save">Salvar</button>
+      </div>
     </form>
   </dialog>
   <dialog id="media-edit" aria-labelledby="media-edit-title">

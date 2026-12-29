@@ -4,11 +4,19 @@ namespace MiusicMaster.Services;
 
 public sealed class RankingStore
 {
+    private const string GeneralScores = "SELECT SongKey, Url, Title, Artist, Thumbnail, Likes, Dislikes FROM MusicScores";
+    private const string WeeklyScores = """
+        SELECT s.SongKey, s.Url, s.Title, s.Artist, s.Thumbnail, w.Likes, w.Dislikes
+        FROM WeeklyScores w JOIN MusicScores s ON s.SongKey = w.SongKey
+        WHERE w.WeekStart = $week
+        """;
     private readonly JamDatabase _database;
+    private readonly TimeProvider _clock;
 
-    public RankingStore(JamDatabase database)
+    public RankingStore(JamDatabase database, TimeProvider clock)
     {
         _database = database;
+        _clock = clock;
         using var db = database.Open();
         using var cmd = db.CreateCommand();
         cmd.CommandText = """
@@ -31,6 +39,13 @@ public sealed class RankingStore
                 Dislikes INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS WeeklyLikes ON WeeklyScores(WeekStart, Likes DESC);
+            CREATE TABLE IF NOT EXISTS MusicVotes (
+                SongKey TEXT NOT NULL,
+                VoterId TEXT NOT NULL,
+                Choice INTEGER NOT NULL CHECK (Choice IN (-1, 1)),
+                WeekStart INTEGER NOT NULL,
+                PRIMARY KEY (SongKey, VoterId)
+            );
             """;
         cmd.ExecuteNonQuery();
     }
@@ -42,14 +57,31 @@ public sealed class RankingStore
         return day.DayNumber - ((int)day.DayOfWeek + 6) % 7;
     }
 
-    public void Record(Track track, ScoreChange change)
+    public void RecordVote(Track track, Guid voterId, int choice)
     {
-        var (likes, dislikes, week, weekLikes, weekDislikes) = change;
         using var db = _database.Open();
         db.DefaultTimeout = 2;
         using var transaction = db.BeginTransaction();
+        var week = WeekOf(_clock.GetUtcNow());
         using var cmd = db.CreateCommand();
         cmd.Transaction = transaction;
+        var key = (track.Provider == Provider.Spotify ? "sp:" : "yt:") + track.ExternalId;
+        cmd.Parameters.AddWithValue("$key", key);
+        cmd.Parameters.AddWithValue("$voter", voterId.ToString("N"));
+        cmd.CommandText = "SELECT Choice, WeekStart FROM MusicVotes WHERE SongKey = $key AND VoterId = $voter";
+        var previous = 0;
+        var previousWeek = 0;
+        using (var rows = cmd.ExecuteReader())
+        {
+            if (rows.Read())
+            {
+                previous = rows.GetInt32(0);
+                previousWeek = rows.GetInt32(1);
+            }
+        }
+        if (previous == choice && (choice == 0 || previousWeek == week)) return;
+        var previousWeeklyChoice = previousWeek == week ? previous : 0;
+
         cmd.CommandText = """
             INSERT INTO MusicScores (SongKey, Url, Title, Artist, Thumbnail, Likes, Dislikes)
             VALUES ($key, $url, $title, $artist, $thumb, max(0, $likes), max(0, $dislikes))
@@ -66,34 +98,70 @@ public sealed class RankingStore
                 WeekStart = $week
             WHERE WeekStart <= $week;
             """;
-        var key = (track.Provider == Provider.Spotify ? "sp:" : "yt:") + track.ExternalId;
-        cmd.Parameters.AddWithValue("$key", key);
         cmd.Parameters.AddWithValue("$url", track.Url);
         cmd.Parameters.AddWithValue("$title", track.Title);
         cmd.Parameters.AddWithValue("$artist", (object?)track.Author ?? DBNull.Value);
         cmd.Parameters.AddWithValue("$thumb", (object?)track.Thumbnail ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("$likes", likes);
-        cmd.Parameters.AddWithValue("$dislikes", dislikes);
+        cmd.Parameters.AddWithValue("$likes", Convert.ToInt32(choice == 1) - Convert.ToInt32(previous == 1));
+        cmd.Parameters.AddWithValue("$dislikes", Convert.ToInt32(choice == -1) - Convert.ToInt32(previous == -1));
         cmd.Parameters.AddWithValue("$week", week);
-        cmd.Parameters.AddWithValue("$wl", weekLikes);
-        cmd.Parameters.AddWithValue("$wd", weekDislikes);
+        cmd.Parameters.AddWithValue("$wl", Convert.ToInt32(choice == 1) - Convert.ToInt32(previousWeeklyChoice == 1));
+        cmd.Parameters.AddWithValue("$wd", Convert.ToInt32(choice == -1) - Convert.ToInt32(previousWeeklyChoice == -1));
+        cmd.ExecuteNonQuery();
+
+        cmd.CommandText = choice == 0 ? "DELETE FROM MusicVotes WHERE SongKey = $key AND VoterId = $voter" : """
+            INSERT INTO MusicVotes (SongKey, VoterId, Choice, WeekStart) VALUES ($key, $voter, $choice, $week)
+            ON CONFLICT(SongKey, VoterId) DO UPDATE SET Choice = excluded.Choice, WeekStart = excluded.WeekStart
+            """;
+        cmd.Parameters.AddWithValue("$choice", choice);
         cmd.ExecuteNonQuery();
         transaction.Commit();
     }
 
     public RankedTrack[] Top(bool liked, bool weekly = false)
     {
+        if (weekly)
+            return ReadRanking(WeeklyScores + " AND w.Likes > 0 ORDER BY w.Likes DESC, s.Id LIMIT 15", WeekOf(_clock.GetUtcNow()));
+
+        var order = liked ? " WHERE Likes > 0 ORDER BY Likes DESC, Id LIMIT 15"
+                          : " WHERE Dislikes > 0 ORDER BY Dislikes DESC, Id LIMIT 15";
+        return ReadRanking(GeneralScores + order);
+    }
+
+    public RankedSong[] SongsWithPositiveBalance(int? week) =>
+        ReadRanking(week.HasValue ? WeeklyScores + " AND w.Likes > w.Dislikes" : GeneralScores + " WHERE Likes > Dislikes", week)
+            .Select(score => score.Track).ToArray();
+
+    internal RankedSong[] DiscoverySeeds(bool weekly) =>
+        ReadRanking(weekly ? WeeklyScores + " AND w.Likes > w.Dislikes ORDER BY w.Likes - w.Dislikes DESC, s.Id LIMIT 5"
+                           : GeneralScores + " WHERE Likes > Dislikes ORDER BY Likes - Dislikes DESC, Id LIMIT 5",
+            weekly ? WeekOf(_clock.GetUtcNow()) : null).Select(score => score.Track).ToArray();
+
+    internal MusicSuggestion[] ExcludeRankedSongs(MusicSuggestion[] suggestions)
+    {
+        if (suggestions.Length == 0) return [];
         using var db = _database.Open();
         using var cmd = db.CreateCommand();
-        cmd.CommandText = weekly ? """
-            SELECT s.SongKey, s.Url, s.Title, s.Artist, s.Thumbnail, w.Likes, w.Dislikes
-            FROM WeeklyScores w JOIN MusicScores s ON s.SongKey = w.SongKey
-            WHERE w.WeekStart = $week AND w.Likes > 0 ORDER BY w.Likes DESC, s.Id LIMIT 15
-            """ : """
-            SELECT SongKey, Url, Title, Artist, Thumbnail, Likes, Dislikes FROM MusicScores
-            """ + (liked ? " WHERE Likes > 0 ORDER BY Likes DESC, Id LIMIT 15"
-                         : " WHERE Dislikes > 0 ORDER BY Dislikes DESC, Id LIMIT 15");
-        if (weekly) cmd.Parameters.AddWithValue("$week", WeekOf(DateTimeOffset.UtcNow));
+        var parameters = suggestions.Select((song, index) =>
+        {
+            var parameter = "$song" + index;
+            cmd.Parameters.AddWithValue(parameter, "yt:" + song.VideoId);
+            return parameter;
+        });
+        cmd.CommandText = "SELECT SongKey FROM MusicScores WHERE Likes + Dislikes > 0 AND SongKey IN (" +
+            string.Join(',', parameters) + ")";
+        using var rows = cmd.ExecuteReader();
+        var ranked = new HashSet<string>(StringComparer.Ordinal);
+        while (rows.Read()) ranked.Add(rows.GetString(0));
+        return suggestions.Where(song => !ranked.Contains("yt:" + song.VideoId)).ToArray();
+    }
+
+    private RankedTrack[] ReadRanking(string query, int? week = null)
+    {
+        using var db = _database.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = query;
+        if (week.HasValue) cmd.Parameters.AddWithValue("$week", week.Value);
         using var rows = cmd.ExecuteReader();
         var result = new List<RankedTrack>();
         while (rows.Read())

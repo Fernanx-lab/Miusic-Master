@@ -6,6 +6,15 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.6.0 · Resenha sem repetição e votações
+
+- O **Modo Resenha** sorteia entre todas as músicas com mais curtidas do que dislikes, sem repetir na mesma rodada. O host escolhe o ranking geral ou o da semana.
+- **Descobrir semelhantes** mostra à sala links de músicas parecidas com as mais bem votadas. Sem sugestões, a sala usa o sorteio do ranking.
+- O pulo por dislikes, o **Golpe de Estado** e o **Cartão vermelho** passam de 70% para 60%. A pessoa alvo não vota nem entra na conta.
+- O ranking conta um voto por navegador em cada música, com um cookie anônimo de um ano.
+- O chat mostra a foto de quem escreveu, e o host pode apagar mensagens de qualquer pessoa. O host também pode ocultar a banda.
+- **Para quem cuida do servidor:** a Administração lista as salas abertas e permite dar nome às máquinas por IP. O banco ganha as tabelas `MusicVotes` e `AdminMachineNames`.
+
 ## v1.5.7 · Início das músicas sem repetição
 
 - Quem carregava a música antes do host era puxado para trás segundos depois do início. Agora, quem está até oito segundos à frente continua ouvindo sem repetir o trecho.

@@ -1,8 +1,12 @@
 function initRatings() {
   const like = $('#like'), dislike = $('#dislike'), auto = $('#auto-dislikes');
   const lists = $('#music-lists'), ranking = $('#ranking'), info = $('#ranking-info');
+  const resenhaRanking = $('#resenha-ranking');
+  const discoveryToggle = $('#discovery-enabled'), discoveryCard = $('#discovery-card');
+  const discoveryStatus = $('#discovery-status'), discoveryList = $('#discovery-list');
   let selection = 'queue', trackId, participant, choice = 0;
   let timer, request = 0, lastRevision, mayAdd;
+  let discoveryKey = null, discoveryRequest, shownSuggestions = '';
 
   function paint() {
     const totals = state.reactions;
@@ -13,7 +17,7 @@ function initRatings() {
     hint.textContent = !state.autoSkipDislikes ? 'Pulo automático desativado pelo host.'
       : remaining <= 0 ? 'Pulando por rejeição…'
       : (remaining === 1 ? 'Falta 1' : 'Faltam ' + remaining) +
-        ' 👎 para pular (' + totals.dislikes + ' de ' + state.dislikesNeeded + ' · 70% da sala).';
+        ' 👎 para pular (' + totals.dislikes + ' de ' + state.dislikesNeeded + ' · 60% da sala).';
     like.querySelector('span').textContent = totals.likes;
     dislike.querySelector('span').textContent = totals.dislikes;
     like.setAttribute('aria-label', 'Curtir, ' + totals.likes + ' curtidas');
@@ -53,19 +57,71 @@ function initRatings() {
     $('#reactions').hidden = !trackId;
     auto.checked = state.autoSkipDislikes;
     $('#resenha').checked = state.resenha;
-    $('#queue-empty').hidden = !!state.queue.length || state.resenha;
+    resenhaRanking.value = state.resenhaWeekly ? 'weekly' : 'general';
+    $('#queue-empty').hidden = !!state.queue.length || state.resenha || !!state.discovery?.usesRanking;
     const status = $('#resenha-status');
     status.hidden = !state.resenha;
-    status.textContent = trackId ? '🎲 Resenha ativa · Sorteio ao fim da fila.'
-      : '🎲 Sem outra música disponível no ranking. Adicione uma faixa para continuar.';
+    const source = state.resenhaWeekly ? 'Ranking da semana' : 'Ranking geral';
+    status.textContent = trackId ? `🎲 Resenha ativa · ${source}`
+      : `🎲 ${source} · Nenhuma faixa com mais curtidas que dislikes. Adicione uma música para continuar.`;
     const winner = state.participants.find(p => p.id === state.rouletteWinner);
     $('#roulette-winner').hidden = !winner;
     $('#roulette-winner').textContent = winner ? '🎰 ' + (winner.id === myId
       ? 'Sua vez! Adicione uma música para tocar a seguir.'
       : winner.name + ' ganhou a roleta e escolhe a próxima música!') : '';
     $('#roulette').textContent = winner ? 'Cancelar sorteio' : '🎰 Girar roleta musical';
+    renderDiscovery();
     paint();
   }
+
+  function renderDiscovery() {
+    const discovery = state.discovery;
+    discoveryToggle.checked = !!discovery?.enabled;
+    discoveryCard.hidden = !discovery?.enabled;
+    const nextKey = discovery?.enabled && amHost() ? `${myId}:${state.resenhaWeekly}` : null;
+    if (nextKey !== discoveryKey) {
+      discoveryKey = nextKey;
+      discoveryRequest?.abort();
+      discoveryRequest = null;
+      refreshDiscovery();
+    }
+    if (!discovery?.enabled) return;
+
+    const suggestions = discovery.suggestions;
+    const message = !suggestions ? 'Procurando faixas parecidas no YouTube…'
+      : suggestions.length ? 'Sugestões do YouTube com base nos estilos ou artistas das faixas mais bem votadas.'
+      : discovery.usesRanking ? 'Sem sugestões disponíveis. A sala usa o sorteio do ranking.'
+      : 'Sem sugestões disponíveis. Adicione uma música para continuar.';
+    if (discoveryStatus.textContent !== message) discoveryStatus.textContent = message;
+    const signature = JSON.stringify(suggestions);
+    if (shownSuggestions === signature) return;
+    shownSuggestions = signature;
+    discoveryList.hidden = !suggestions?.length;
+    discoveryList.replaceChildren(...(suggestions || []).map(song => {
+      const row = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(song.videoId);
+      link.textContent = song.title;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = 'Abrir no YouTube';
+      const artist = document.createElement('small');
+      artist.textContent = song.channel;
+      row.append(link, artist);
+      return row;
+    }));
+  }
+
+  async function refreshDiscovery() {
+    if (!discoveryKey || discoveryRequest || !mediaToken || conn?.state !== 'Connected') return;
+    const current = discoveryRequest = new AbortController();
+    try {
+      await fetch('/api/discovery/refresh', {method:'POST', headers:{'X-Media-Token':mediaToken}, signal:current.signal});
+    } catch { /* a próxima atualização pode tentar novamente */ }
+    finally { if (discoveryRequest === current) discoveryRequest = null; }
+  }
+
+  setInterval(refreshDiscovery, 60000);
 
   function receive(totals, reaction) {
     if (!state?.current || state.current.id !== totals.trackId || totals.revision <= state.reactions.revision) return;
@@ -104,6 +160,18 @@ function initRatings() {
     try { await invoke('SetResenha', box.checked); }
     catch { box.checked = !!state?.resenha; }
     finally { box.disabled = false; }
+  };
+  resenhaRanking.onchange = async () => {
+    resenhaRanking.disabled = true;
+    try { await invoke('SetResenhaWeekly', resenhaRanking.value === 'weekly'); }
+    catch { resenhaRanking.value = state?.resenhaWeekly ? 'weekly' : 'general'; }
+    finally { resenhaRanking.disabled = false; }
+  };
+  discoveryToggle.onchange = async () => {
+    discoveryToggle.disabled = true;
+    try { await invoke('SetDiscovery', discoveryToggle.checked); }
+    catch { discoveryToggle.checked = !!state?.discovery?.enabled; }
+    finally { discoveryToggle.disabled = false; }
   };
   $('#roulette').onclick = async e => {
     const button = e.currentTarget;
@@ -180,6 +248,12 @@ function initRatings() {
     select('queue');
     participant = trackId = lastRevision = null;
     choice = 0;
+    discoveryKey = null;
+    discoveryRequest?.abort();
+    discoveryRequest = null;
+    shownSuggestions = '';
+    discoveryCard.hidden = true;
+    discoveryList.replaceChildren();
   }
   return { receive, render, clear };
 }
