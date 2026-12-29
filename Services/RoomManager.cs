@@ -55,7 +55,24 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
 
     public static string Normalize(string code) => (code ?? "").Trim().ToUpperInvariant();
 
-    public (Room Room, Participant Me) CreateRoom(string connectionId, string name, Guid? browser = null)
+    internal List<AdminRoom> AdminRooms(IReadOnlyDictionary<string, string> machineNames)
+    {
+        var snapshots = new List<AdminRoom>();
+        foreach (var room in _rooms.Values.OrderBy(r => r.CreatedAt))
+        {
+            lock (room.Sync)
+            {
+                if (room.Participants.Count == 0) continue;
+                var host = room.Participants.Find(p => p.Id == room.HostId);
+                var participants = room.Participants.Select(p => new AdminRoomParticipant(p.Name, p.RemoteIpAddress,
+                    p.Id == room.HostId, p.RemoteIpAddress is { } ip ? machineNames.GetValueOrDefault(ip) : null)).ToArray();
+                snapshots.Add(new(room.Code, host?.Name, participants));
+            }
+        }
+        return snapshots;
+    }
+
+    public (Room Room, Participant Me) CreateRoom(string connectionId, string name, Guid? browser = null, string? ipAddress = null)
     {
         name = CleanName(name);
 
@@ -71,6 +88,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         var host = new Participant
         {
             BrowserId = browser,
+            RemoteIpAddress = ipAddress,
             ConnectionId = connectionId,
             Name = name,
             IsHost = true,
@@ -87,13 +105,15 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         return (room, host);
     }
 
-    public (Room Room, Participant Me, ChatMessage Notice) JoinRoom(string connectionId, Room room, string name, Guid? browser = null)
+    public (Room Room, Participant Me, ChatMessage Notice) JoinRoom(string connectionId, Room room, string name,
+        Guid? browser = null, string? ipAddress = null)
     {
         name = CleanName(name);
 
         var me = new Participant
         {
             BrowserId = browser,
+            RemoteIpAddress = ipAddress,
             ConnectionId = connectionId,
             Name = name,
             Permissions = room.DefaultPermissions.Clone()

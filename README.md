@@ -41,6 +41,7 @@ Para atualizar uma jam que já está no ar, siga [Atualizar o servidor](#atualiz
 
 - Recriar o contêiner **encerra as salas abertas**. A atualização da interface é opcional enquanto a aba estiver aberta. Todos usam o mesmo servidor.
 - Antes de publicar uma nova versão, incremente o número em `wwwroot/version.json` (por exemplo, de `1.0.0` para `1.0.1`) e reconstrua a imagem. Reiniciar a mesma versão mantém o botão desativado.
+- Reserve o botão **Novidades** para mudanças visíveis aos participantes. Registre as mudanças administrativas na documentação interna.
 - A entrada e a sala exibem a versão da aba. A jam verifica se há uma versão maior a cada minuto com a página visível, ao voltar à aba e ao reconectar. Clique em **Atualizar** para recarregar ou continue usando a interface atual. Reabrir ou recarregar a página também carrega a versão publicada.
 - As figurinhas e o ranking geral ficam no volume `stickers` e sobrevivem às atualizações. Não use `docker compose down -v`, que apaga o volume.
 - O contêiner volta sozinho depois de reiniciar o PC, desde que o Docker Desktop abra junto com o Windows.
@@ -133,6 +134,10 @@ Abra **Sons** no menu do chat para ouvir a prévia, enviar um efeito ou salvar u
 Abra **Administração** no lobby ou acesse `/midias.html`. A página solicita a senha mestre antes de mostrar os itens. Os itens novos registram o apelido usado na criação. O criador pode apagar o próprio som no painel **Sons** ou selecionar a própria figurinha e usar **Excluir da galeria** durante a participação em que criou o item. Ao sair ou iniciar outra sessão, a exclusão passa a depender do administrador. A edição administrativa muda o nome exibido sem trocar os endereços já usados no chat.
 
 Use HTTPS ou abra a página localmente no servidor. No Docker, configure a senha mestre em `MEDIA_ADMIN_PASSWORD` no `.env`. Em uma instalação local, o servidor também aceita o verificador provisionado em `data/media-admin.sha256`. A aplicação não oferece edição da senha. Sessões administrativas duram 15 minutos e **Sair da administração** encerra a sessão.
+
+**Salas abertas** · A administração mostra o código de cada sala, o host e os participantes conectados. Clique no IP para cadastrar um nome de máquina. Se houver nome cadastrado, a lista mostra o nome e você pode clicar nele para editar e consultar o IP original. O cadastro fica salvo para futuras conexões com aquele IP. Use **Atualizar** para consultar a situação atual.
+
+**Máquinas cadastradas** · A administração lista os nomes e IPs salvos, inclusive quando as máquinas estão fora das salas. Use **Cadastrar máquina** para informar o IP e o nome antes da primeira conexão. É possível editar ou remover cada cadastro. Ao remover, as salas passam a mostrar o IP naquela conexão.
 
 O sino ao lado de **Chat** liga ou desliga o som de novas mensagens de outras pessoas. O som começa ativado, é independente do volume da música e a escolha fica salva no navegador. O histórico, os próprios envios, avisos da sala, reações e votos não tocam o alerta.
 

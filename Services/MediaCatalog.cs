@@ -11,6 +11,7 @@ namespace MiusicMaster.Services;
 
 public sealed class MediaCatalog(JamDatabase database, IConfiguration config, IMemoryCache cache)
 {
+    private static readonly TimeSpan AdminSessionLifetime = TimeSpan.FromMinutes(15);
     private readonly TokenBucketRateLimiter _attempts = new(new()
     {
         TokenLimit = 8, TokensPerPeriod = 4, ReplenishmentPeriod = TimeSpan.FromMinutes(1),
@@ -65,9 +66,9 @@ public sealed class MediaCatalog(JamDatabase database, IConfiguration config, IM
         if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(actual), Encoding.ASCII.GetBytes(expected)))
             return Results.Unauthorized();
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        cache.Set("media-admin:" + token, true, TimeSpan.FromMinutes(15));
+        cache.Set("media-admin:" + token, true, AdminSessionLifetime);
         ctx.Response.Headers.CacheControl = "no-store";
-        return Results.Ok(new { token });
+        return Results.Ok(new { token, expiresInSeconds = (int)AdminSessionLifetime.TotalSeconds });
     }
 
     private int Authorize(HttpContext ctx)
@@ -88,6 +89,14 @@ public sealed class MediaCatalog(JamDatabase database, IConfiguration config, IM
         group.MapPost("/logout", (HttpContext ctx, MediaCatalog catalog) => catalog.Logout(ctx));
         group.MapPost("/login", (HttpContext ctx, MediaCatalog catalog, AdminLogin login) =>
             catalog.Login(ctx, login.Password));
+        group.MapGet("/rooms", (HttpContext ctx, MediaCatalog catalog, RoomManager rooms, MachineNameStore machines) =>
+            catalog.ListRooms(ctx, rooms, machines));
+        group.MapGet("/machines", (HttpContext ctx, MediaCatalog catalog, MachineNameStore machines) =>
+            catalog.ListMachines(ctx, machines));
+        group.MapPost("/machines", (HttpContext ctx, MediaCatalog catalog, MachineNameStore machines, MachineName label) =>
+            catalog.SaveMachineName(ctx, machines, label, createOnly: true));
+        group.MapPut("/machines", (HttpContext ctx, MediaCatalog catalog, MachineNameStore machines, MachineName label) =>
+            catalog.SaveMachineName(ctx, machines, label, createOnly: false));
         group.MapGet("/", (HttpContext ctx, MediaCatalog catalog, StickerStore stickers, Soundboard sounds,
             string? kind, int? offset) => catalog.List(ctx, kind, offset));
         group.MapDelete("/{kind}/{name}", (HttpContext ctx, MediaCatalog catalog, StickerStore stickers, Soundboard sounds,
@@ -115,6 +124,40 @@ public sealed class MediaCatalog(JamDatabase database, IConfiguration config, IM
         return Results.NoContent();
     }
 
+    private IResult ListRooms(HttpContext ctx, RoomManager rooms, MachineNameStore machines)
+    {
+        var auth = Authorize(ctx);
+        return auth == 200 ? Results.Ok(rooms.AdminRooms(machines.List())) : Results.StatusCode(auth);
+    }
+
+    private IResult ListMachines(HttpContext ctx, MachineNameStore machines)
+    {
+        var auth = Authorize(ctx);
+        if (auth != 200) return Results.StatusCode(auth);
+        var entries = machines.List().OrderBy(entry => entry.Value, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new { ipAddress = entry.Key, name = entry.Value }).ToArray();
+        return Results.Ok(entries);
+    }
+
+    private IResult SaveMachineName(HttpContext ctx, MachineNameStore machines, MachineName label, bool createOnly)
+    {
+        var auth = Authorize(ctx);
+        if (auth != 200) return Results.StatusCode(auth);
+        if (label.IpAddress?.Trim() is not { Length: > 0 and <= 64 } ip || !IPAddress.TryParse(ip, out var address) ||
+            (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && ip != address.ToString()))
+            return Results.BadRequest("Informe um endereço IP válido.");
+        if (label.Name?.Trim() is not { Length: <= 64 } name || name.Any(char.IsControl))
+            return Results.BadRequest("Use até 64 caracteres no nome da máquina.");
+        if (createOnly && name.Length == 0) return Results.BadRequest("Informe o nome da máquina.");
+        var ipAddress = (address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address).ToString();
+        var saved = machines.Save(ipAddress, name, createOnly);
+        if (!createOnly) return Results.NoContent();
+        return saved ? Results.Json(new { ipAddress }, statusCode: StatusCodes.Status201Created)
+            : Results.Conflict("Já existe uma máquina cadastrada para esse IP. Edite o cadastro na lista.");
+    }
+
+    public sealed record MachineName(string? IpAddress, string? Name);
     public sealed record MediaLabel(string? Label);
     public sealed record AdminLogin(string? Password);
 

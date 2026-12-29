@@ -64,6 +64,7 @@ public class Participant
     public DateTimeOffset NextHostProposal { get; set; }
     public DateTimeOffset RedCardUntil { get; set; }
     public Guid? BrowserId { get; init; }
+    internal string? RemoteIpAddress { get; init; }
     public bool Suspended => RedCardUntil > DateTimeOffset.UtcNow;
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public required string ConnectionId { get; set; }
@@ -162,6 +163,8 @@ public class Room
 
 // Dados públicos da entrada. Nunca incluir o código, links da sala ou identificadores dos participantes.
 public record RoomPreview(int Count, TrackPreview? Track);
+internal record AdminRoom(string Code, string? Host, AdminRoomParticipant[] Participants);
+internal record AdminRoomParticipant(string Name, string? IpAddress, bool IsHost, string? MachineName);
 public record TrackPreview(string Title, string? Author, string? Thumbnail, bool Playing);
 
 public record ParticipantPhoto(Guid Id, byte[] Bytes);

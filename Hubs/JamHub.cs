@@ -7,12 +7,18 @@ namespace MiusicMaster.Hubs;
 
 public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataService youtube, ILogger<JamHub> logger, RoomEntryGuard guard, Soundboard soundboard) : Hub
 {
+    private string? ClientIp()
+    {
+        var ip = Context.GetHttpContext()?.Connection.RemoteIpAddress;
+        return ip is { IsIPv4MappedToIPv6: true } ? ip.MapToIPv4().ToString() : ip?.ToString();
+    }
+
     // ---------- Entrar / sair ----------
 
     public async Task<JoinResult> CreateRoom(string name)
     {
         await HandleLeave();
-        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context));
+        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context), ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         logger.LogInformation("Sala criada");
         lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
@@ -23,7 +29,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         var browser = guard.Browser(Context);
         var target = guard.Resolve(browser, () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser);
+        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser, ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("ChatMessage", room.Code, notice);
         await Broadcast(room);
