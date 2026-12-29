@@ -9,6 +9,7 @@ namespace MiusicMaster.Services;
 public sealed class RoomEntryGuard(IMemoryCache cache, TimeProvider clock)
 {
     private const string Cookie = "jam.entry";
+    private const string VoterCookie = "jam.voter";
     private readonly IDataProtector _tokens = new EphemeralDataProtectionProvider().CreateProtector(Cookie);
     private readonly object _sync = new();
     private sealed record Failures(int Count, DateTimeOffset Last, DateTimeOffset Until);
@@ -20,13 +21,25 @@ public sealed class RoomEntryGuard(IMemoryCache cache, TimeProvider clock)
         catch (CryptographicException) { return null; }
     }
 
-    public void EnsureCookie(HttpContext context)
+    public void EnsureCookies(HttpContext context)
     {
-        if (Read(context.Request) != null) return;
-        context.Response.Cookies.Append(Cookie, _tokens.Protect(Guid.NewGuid().ToString()),
-            new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax,
-                Secure = context.Request.IsHttps, Path = "/", MaxAge = TimeSpan.FromDays(1) });
+        if (Read(context.Request) is null)
+            SetCookie(context, Cookie, _tokens.Protect(Guid.NewGuid().ToString()), TimeSpan.FromDays(1));
+        if (ReadVoter(context.Request) is null)
+            SetCookie(context, VoterCookie, Guid.NewGuid().ToString("N"), TimeSpan.FromDays(365));
     }
+
+    private static void SetCookie(HttpContext context, string name, string value, TimeSpan lifetime) =>
+        context.Response.Cookies.Append(name, value, new CookieOptions {
+            HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = context.Request.IsHttps, Path = "/", MaxAge = lifetime
+        });
+
+    // Identificador anônimo usado apenas para reunir os votos do mesmo navegador.
+    private static Guid? ReadVoter(HttpRequest request) =>
+        Guid.TryParseExact(request.Cookies[VoterCookie], "N", out var id) && id != Guid.Empty ? id : null;
+
+    public Guid? TryVoter(HubCallerContext caller) =>
+        caller.GetHttpContext() is { } http ? ReadVoter(http.Request) : null;
 
     public Guid? TryBrowser(HubCallerContext caller) =>
         caller.GetHttpContext() is { } http ? Read(http.Request) : null;

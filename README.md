@@ -182,25 +182,27 @@ Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte centr
 
 ### Permissões
 
-**Palco da sala** · O gato canta com o robô no teclado, o sapo na bateria, a joaninha no pandeiro, a coelha na guitarra, o pinguim nas maracas e a criatura peluda no saxofone. Clique nos músicos para animar a banda ou nas caixas de som para fazê-las pulsar. Quando os dislikes superam os likes, o palco fica vermelho e cada clique em um músico joga lixo nele. O empate encerra a vaia. Dá para animar vários ao mesmo tempo, inclusive com a fila vazia. Durante o show, notas amarelas acompanham seus toques e notas rosas aparecem quando outra pessoa clica. Com o teclado, use Tab e Espaço. A animação respeita a preferência de movimento reduzido.
+**Palco da sala** · O gato canta com o robô no teclado, o sapo na bateria, a joaninha no pandeiro, a coelha na guitarra, o pinguim nas maracas e a criatura peluda no saxofone. O palco começa visível e o host pode ocultá-lo para todos em **Mostrar banda na sala**. Clique nos músicos para animar a banda ou nas caixas de som para fazê-las pulsar. Quando os dislikes superam os likes, o palco fica vermelho e cada clique em um músico joga lixo nele. O empate encerra a vaia. Dá para animar vários ao mesmo tempo, inclusive com a fila vazia. Durante o show, notas amarelas acompanham seus toques e notas rosas aparecem quando outra pessoa clica. Com o teclado, use Tab e Espaço. A animação respeita a preferência de movimento reduzido.
 
 **Reações** · Use 👍 ou 👎 na música atual. Clique novamente para retirar ou escolha a outra reação para trocar. As outras pessoas veem os totais e o emoji, sem o nome de quem reagiu. O placar ao vivo considera os participantes conectados e zera a cada reprodução.
 
 **Ranking geral** · Ao lado de **Fila**, abra **Mais curtidas** ou **Mais rejeitadas**. Cada lista mostra até 15 músicas com pelo menos uma reação daquele tipo, em ordem decrescente. A mesma música pode aparecer nas duas. O ranking soma reações de todas as salas e sobrevive ao encerramento delas. Em empate, vem primeiro a faixa cadastrada antes no ranking. **Colocar na fila** usa as permissões e os limites normais e atribui a nova inclusão a quem clicou.
 
-Cada reação atualiza os totais no SQLite. Trocar ou retirar uma reação corrige os totais. O ranking grava apenas os dados da faixa e os contadores, sem apelidos, identificadores de participantes ou códigos de sala. Os participantes de outras salas também podem ver as músicas que aparecem no ranking. O destaque **DJ da sala** considera apenas as curtidas recebidas durante a sessão atual e desaparece quando todos saem.
+O ranking conta o voto mais recente de cada navegador por música. Um cookie anônimo de um ano mantém o voto associado ao navegador, inclusive ao voltar com outro apelido ou entrar em outra sala. Trocar ou retirar a reação corrige os totais. Os pontos já registrados antes desse controle continuam no ranking. O pulo por dislikes usa as reações da reprodução atual, e o destaque **DJ da sala** acumula as curtidas recebidas na sala até ela fechar.
 
-**Top da semana** · Mostra as 15 músicas com mais curtidas em todas as salas desde segunda-feira às 00h de Brasília. A semana começa do zero sem alterar o ranking geral. Só entram reações feitas após a instalação desta versão. A opção **Colocar na fila** também funciona aqui.
+**Top da semana** · Mostra as 15 músicas com mais curtidas em todas as salas desde segunda-feira às 00h de Brasília. Para cada navegador e música, vale a reação mais recente naquela semana. A semana começa do zero e o ranking geral mantém os votos acumulados. A opção **Colocar na fila** também funciona aqui.
 
-**Modo Resenha** · O host pode ativar o sorteio automático no painel. Quando a fila termina, a sala escolhe uma das 15 mais curtidas do ranking geral. Evita até cinco faixas recentes, conforme o tamanho do ranking, e nunca repete a última de imediato. Se não houver outra opção, a sala aguarda uma inclusão manual. Desligar o modo preserva a música atual. Faixas automáticas não dão títulos a ninguém.
+**Modo Resenha** · No painel, o host pode ativar o sorteio automático e escolher o ranking geral (padrão) ou o da semana. Quando a fila termina, a sala sorteia entre todas as faixas com mais curtidas do que dislikes no ranking escolhido. Cada ranking tem uma rodada própria na sala e cada faixa sai uma vez por rodada. A rodada semanal reinicia junto com o ranking da semana, às segundas-feiras à 0h de Brasília. Se nenhuma faixa estiver elegível, a sala aguarda uma inclusão manual ou uma troca de ranking. Desligar o modo preserva a música atual e o progresso das rodadas. Faixas automáticas não dão títulos a ninguém.
+
+**Descobrir semelhantes** · O host pode mostrar para a sala sugestões de faixas novas com links para o YouTube. A busca usa os tópicos e, quando faltam tópicos, os artistas das faixas mais bem votadas no ranking escolhido. Faixas já avaliadas, na fila ou no histórico recente da sala ficam fora das sugestões. A busca é atualizada periodicamente enquanto ativa. Se a busca estiver indisponível ou não encontrar opções, a sala usa o sorteio do ranking ao fim da fila.
 
 **Roleta musical** · O host sorteia uma pessoa com permissão e espaço para adicionar músicas, incluindo o próprio host. A próxima inclusão dessa pessoa passa à frente da fila sem interromper a reprodução. Em playlists, só a primeira faixa ganha prioridade. O host pode cancelar o sorteio. Se a pessoa sair ou perder a permissão, a prioridade expira.
 
-**Reações no chat** · Use o botão ☺+ para escolher um emoji em mensagens, GIFs e figurinhas. Escolha outro para trocar ou repita o mesmo para retirar. A sala vê os totais. Apagar a mensagem também remove as reações.
+**Reações no chat** · Use o botão ☺+ para escolher um emoji em mensagens, GIFs e figurinhas. Escolha outro para trocar ou repita o mesmo para retirar. A sala vê os totais. Cada pessoa pode apagar as próprias mensagens, e o host pode apagar as de qualquer pessoa da sala. Apagar a mensagem também remove as reações.
 
 **Títulos da sessão** · Abra a seção abaixo das abas da fila para acompanhar quem lidera em curtidas recebidas (DJ Supremo), músicas puladas automaticamente por rejeição (Inimigo do Bom Gosto) e dislikes recebidos (Rei do Dislike). O placar fica na memória da sala.
 
-**Pulo automático** · Ativo por padrão. A música avança quando pelo menos 70% dos participantes presentes dão 👎. Por exemplo, 3 de 4 ou 7 de 10. O host pode desativar essa regra no painel.
+**Pulo automático** · Ativo por padrão. A música avança quando pelo menos 60% dos participantes presentes dão 👎. Por exemplo, 3 de 4 ou 6 de 10. O host pode desativar essa regra no painel.
 
 O botão **⏭** permite pular a própria música, mesmo sem a permissão geral para avançar. Mudar de apelido mantém essa opção. Sair e entrar novamente cria uma nova participação.
 
@@ -224,11 +226,11 @@ Para pedir o avanço de outra faixa, use 👎. Abaixo das reações, veja quanto
 
 Se o host continua conectado, mas está ausente, abra **Participantes → Golpe de Estado** e confirme. Você se candidata a host e já começa com um voto. A sala tem dois minutos para apoiar a proposta acima do chat. Cada pessoa pode retirar o próprio apoio e quem iniciou pode cancelar. Só uma votação fica aberta por vez. Cada participante pode iniciar uma proposta a cada dois minutos.
 
-É preciso atingir 70% de todos os presentes, **incluindo o host**, arredondando para cima. Com três pessoas, são necessários três votos. Com quatro, bastam três. A quantidade necessária acompanha as entradas e saídas. Se o candidato sair ou o host mudar, a votação termina. Com a aprovação, o novo host assume os controles e o anterior volta às permissões padrão da sala.
+É preciso atingir 60% dos presentes, excluindo o host atual do cálculo e da votação, com arredondamento para cima. Com dez pessoas, são necessários seis apoios entre os nove aptos. A quantidade necessária acompanha as entradas e saídas. Se o candidato sair ou o host mudar, a votação termina. Com a aprovação, o novo host assume os controles e o anterior volta às permissões padrão da sala.
 
 ### 🟥 Cartão vermelho
 
-Em **Participantes**, escolha **Cartão vermelho** na pessoa desejada. A proposta dura dois minutos e exige 70% dos presentes, incluindo a pessoa indicada e o host. O voto inicial já conta. Só pode haver uma votação de moderação por vez.
+Em **Participantes**, escolha **Cartão vermelho** na pessoa desejada. A proposta dura dois minutos e exige 60% dos presentes, arredondados para cima. A pessoa indicada fica fora do cálculo e da votação. O host pode votar se outra pessoa for o alvo. O voto inicial já conta. Só pode haver uma votação de moderação por vez.
 
 A aprovação suspende por cinco minutos a inclusão de músicas por link, busca, playlist, histórico e ranking. O restante das permissões continua igual. O cartão acompanha o navegador na mesma sala durante esse prazo, inclusive após recarregar ou trocar de apelido. A identificação é pelo cookie anônimo da entrada, sem conta ou registro permanente.
 

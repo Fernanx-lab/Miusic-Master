@@ -16,13 +16,14 @@ function initDance() {
     timer = null;
     const mask = pending;
     pending = 0;
-    if (!mask || !roomCode || conn?.state !== 'Connected') return;
+    if (!mask || stage.hidden || !roomCode || conn?.state !== 'Connected') return;
     conn.invoke('Dance', mask).catch(() => { /* Não repetir cliques após uma reconexão. */ });
     timer = setTimeout(send, 220);
   }
 
   buttons.forEach((button, index) => {
     button.onclick = () => {
+      if (stage.hidden) return;
       const now = performance.now(), dancer = dancers[index];
       if (!(dancer.end > now)) dancer.start = now;
       dancer.local = now;
@@ -34,7 +35,7 @@ function initDance() {
   });
 
   function receive(code, pulses) {
-    if (code !== roomCode || !pulses?.length) return;
+    if (stage.hidden || code !== roomCode || !pulses?.length) return;
     const now = performance.now();
     for (const pulse of pulses) {
       const dancer = dancers[pulse.index];
@@ -444,7 +445,18 @@ function initDance() {
   function refresh() {
     cancelAnimationFrame(frame);
     lastDraw = -200;
-    draw(performance.now());
+    if (!stage.hidden) draw(performance.now());
+  }
+  function setVisible(visible) {
+    if (stage.hidden === !visible) return;
+    stage.hidden = !visible;
+    if (!visible) {
+      clearTimeout(timer);
+      timer = null;
+      pending = 0;
+      dancers.forEach((dancer, index) => { dancers[index] = {revision:dancer.revision}; });
+    }
+    refresh();
   }
   function setBooing(value) {
     if (booing === value) return;
@@ -464,5 +476,5 @@ function initDance() {
     refresh();
   }
   clear();
-  return { receive, clear, setBooing };
+  return { receive, clear, setBooing, setVisible };
 }

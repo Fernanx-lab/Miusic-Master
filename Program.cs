@@ -104,7 +104,7 @@ var entryGuard = app.Services.GetRequiredService<RoomEntryGuard>();
 app.Use(async (ctx, next) =>
 {
     if (ctx.Request.Path == "/" || ctx.Request.Path == "/index.html" || ctx.Request.Path == "/hub/negotiate")
-        entryGuard.EnsureCookie(ctx);
+        entryGuard.EnsureCookies(ctx);
     await next();
 });
 
@@ -119,6 +119,20 @@ app.UseDefaultFiles();
 app.UseStaticFiles(staticFiles);
 
 app.MapHub<JamHub>("/hub");
+app.MapPost("/api/discovery/refresh", async (HttpRequest request, RoomManager rooms, YouTubeDataService youtube,
+    IHubContext<JamHub> hub, CancellationToken ct) =>
+{
+    var room = rooms.MediaRoom(request);
+    var host = rooms.MediaCreator(request);
+    if (room is null || host is not { IsHost: true }) return Results.StatusCode(403);
+    if (await rooms.RefreshDiscovery(room, host, youtube, ct))
+    {
+        RoomState snapshot;
+        lock (room.Sync) snapshot = room.Snapshot();
+        await hub.Clients.Group(room.Code).SendAsync("StateUpdated", snapshot);
+    }
+    return Results.NoContent();
+});
 app.MapStickers();
 MediaCatalog.Map(app);
 app.MapChatImages();
