@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Xml;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Caching.Memory;
+using MiusicMaster.Models;
 
 namespace MiusicMaster.Services;
 
@@ -19,14 +20,61 @@ public class YouTubeDataService(HttpClient http, IMemoryCache cache, IConfigurat
     private readonly string? _apiKey = config["YouTube:ApiKey"] is { Length: > 0 } k ? k : null;
     private readonly string _baseUrl = (config["YouTube:BaseUrl"] ?? "https://www.googleapis.com/youtube/v3").TrimEnd('/');
     private readonly int _searchesPerDay = config.GetValue("YouTube:BuscasPorDia", 90);
-    private readonly object _quotaLock = new();
-    private DateOnly _quotaDay;
-    private int _searchesToday;
+    private static readonly object QuotaLock = new();
 
     public bool Enabled => _apiKey is not null;
 
     // A cota do Google zera à meia-noite do horário do Pacífico.
     private static readonly TimeZoneInfo Pacific = TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles");
+    private static readonly Dictionary<string, string> Genres = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Hip_hop_music"] = "hip hop", ["Rock_music"] = "rock", ["Pop_music"] = "pop",
+        ["Electronic_music"] = "música eletrônica", ["Country_music"] = "country",
+        ["Classical_music"] = "música clássica", ["Jazz"] = "jazz", ["Blues"] = "blues",
+        ["Independent_music"] = "música indie", ["Reggae"] = "reggae", ["Soul_music"] = "soul",
+        ["Rhythm_and_blues"] = "R&B", ["Music_of_Latin_America"] = "música latina",
+        ["Samba"] = "samba", ["Funk_carioca"] = "funk brasileiro", ["Sertanejo_music"] = "sertanejo"
+    };
+
+    internal async Task<MusicSuggestion[]> DiscoverAsync(RankedSong[] seeds, CancellationToken ct)
+    {
+        if (!Enabled || seeds.Length == 0) return [];
+        var videoIds = seeds.Where(song => song.Provider != Provider.Spotify).Select(song => song.ExternalId).Distinct().ToArray();
+        var genres = new List<string>();
+        if (videoIds.Length > 0)
+        {
+            var ids = string.Join(',', videoIds);
+            if (!cache.TryGetValue("yt-discovery-genres:" + ids, out string[]? topics) || topics is null)
+            {
+                var videos = await GetJsonAsync("videos", new() { ["part"] = "topicDetails", ["id"] = ids }, ct);
+                foreach (var video in Items(videos))
+                {
+                    if (!video.TryGetProperty("topicDetails", out var details) ||
+                        !details.TryGetProperty("topicCategories", out var categories) || categories.ValueKind != JsonValueKind.Array) continue;
+                    var videoGenres = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var category in categories.EnumerateArray())
+                    {
+                        if (category.ValueKind != JsonValueKind.String ||
+                            !Uri.TryCreate(category.GetString(), UriKind.Absolute, out var topic)) continue;
+                        if (Genres.TryGetValue(Uri.UnescapeDataString(topic.Segments[^1]), out var genre)) videoGenres.Add(genre);
+                    }
+                    genres.AddRange(videoGenres);
+                }
+                topics = genres.ToArray();
+                cache.Set("yt-discovery-genres:" + ids, topics, TimeSpan.FromHours(12));
+            }
+            else genres.AddRange(topics);
+        }
+
+        var query = genres.GroupBy(genre => genre).OrderByDescending(group => group.Count()).FirstOrDefault()?.Key;
+        query ??= seeds.Select(song => song.Title.Split(" - ", 2) is [var artist, _] ? artist : song.Author)
+            .FirstOrDefault(artist => !string.IsNullOrWhiteSpace(artist))?.Trim();
+        if (query is null || query.Length < 2) return [];
+
+        var results = await SearchAsync(query, ct);
+        return results.Where(song => MusicLinkParser.IsYouTubeVideoId(song.VideoId) && !videoIds.Contains(song.VideoId))
+            .DistinctBy(song => song.VideoId).Select(song => new MusicSuggestion(song.VideoId, song.Title, song.Channel)).ToArray();
+    }
 
     public async Task<IReadOnlyList<YouTubeSearchResult>> SearchAsync(string query, CancellationToken ct)
     {
@@ -142,12 +190,13 @@ public class YouTubeDataService(HttpClient http, IMemoryCache cache, IConfigurat
     private void TakeSearchQuota()
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTime.UtcNow, Pacific));
-        lock (_quotaLock)
+        lock (QuotaLock)
         {
-            if (today != _quotaDay) { _quotaDay = today; _searchesToday = 0; }
-            if (_searchesToday >= _searchesPerDay)
+            var key = ("yt-search-quota", today);
+            var used = cache.Get<int>(key);
+            if (used >= _searchesPerDay)
                 throw new HubException("As buscas de hoje acabaram (limite grátis do YouTube). Cole o link da música.");
-            _searchesToday++;
+            cache.Set(key, used + 1, TimeSpan.FromDays(1));
         }
     }
 

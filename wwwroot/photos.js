@@ -6,7 +6,7 @@ function initPhotos() {
   let viewing = null, draft = null, saved = null;
 
   function draw(container, p, url) {
-    container.textContent = Array.from(p.name)[0].toUpperCase();
+    container.textContent = Array.from(p.name)[0]?.toUpperCase() || '?';
     if (!url) return;
     const img = new Image();
     img.alt = '';
@@ -15,21 +15,24 @@ function initPhotos() {
   }
 
   async function load(id) {
+    const token = mediaToken;
     cache.set(id, null);
     try {
-      const res = await fetch('/api/photos/' + id, { headers: { 'X-Media-Token': mediaToken } });
+      const res = await fetch('/api/photos/' + id, { headers: { 'X-Media-Token': token } });
       if (!res.ok) throw new Error();
       const blob = await res.blob();
-      if (!cache.has(id)) return;
+      if (mediaToken !== token || cache.get(id) !== null) return;
       const url = URL.createObjectURL(blob);
       cache.set(id, url);
       const p = state.participants.find(person => person.photoId === id);
       if (!p) return;
       const thumb = document.querySelector('[data-photo="' + id + '"]');
       if (thumb) draw(thumb, p, url);
+      for (const avatar of document.querySelectorAll('#chat-log .chat-avatar[data-author="' + p.id + '"]'))
+        drawChatAvatar(avatar, p);
       if (viewing === p.id && !draft) draw(preview, p, url);
     } catch {
-      cache.delete(id);
+      if (mediaToken === token && cache.get(id) === null) cache.delete(id);
     }
   }
 
@@ -41,11 +44,54 @@ function initPhotos() {
       cache.delete(id);
     }
     for (const id of active) if (!cache.has(id)) load(id);
+    const members = new Map(people.map(p => [p.id, p]));
+    for (const avatar of document.querySelectorAll('#chat-log .chat-avatar'))
+      drawChatAvatar(avatar, members.get(avatar.dataset.author));
     if (viewing) {
-      const p = people.find(p => p.id === viewing);
+      const p = members.get(viewing);
       if (!p || (p.id !== myId && !p.photoId)) dialog.close();
       else if (p.id !== myId) show(p);
     }
+  }
+
+  function drawChatAvatar(avatar, p) {
+    const url = cache.get(p?.photoId);
+    if (!url) {
+      if (!avatar.disabled || !avatar.textContent) {
+        avatar.textContent = avatar.dataset.initial;
+        delete avatar.dataset.photo;
+        avatar.disabled = true;
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.removeAttribute('aria-label');
+        avatar.removeAttribute('title');
+      }
+      return;
+    }
+    if (avatar.dataset.photo !== p.photoId) {
+      draw(avatar, p, url);
+      avatar.dataset.photo = p.photoId;
+      avatar.disabled = false;
+      avatar.removeAttribute('aria-hidden');
+    }
+    const title = 'Ampliar foto de ' + p.name;
+    if (avatar.title !== title) {
+      avatar.title = title;
+      avatar.setAttribute('aria-label', title);
+    }
+  }
+
+  function chatAvatar(id, name) {
+    const avatar = document.createElement('button');
+    avatar.type = 'button';
+    avatar.className = 'chat-avatar';
+    avatar.dataset.author = id;
+    avatar.dataset.initial = Array.from(name)[0]?.toUpperCase() || '?';
+    avatar.onclick = () => {
+      const p = state?.participants.find(person => person.id === id);
+      if (cache.get(p?.photoId)) show(p, false);
+    };
+    drawChatAvatar(avatar, state?.participants.find(p => p.id === id));
+    return avatar;
   }
 
   function person(p) {
@@ -72,11 +118,11 @@ function initPhotos() {
     return row;
   }
 
-  function show(p) {
+  function show(p, editable = true) {
     viewing = p.id;
     const mine = p.id === myId;
     $('#photo-title').textContent = mine ? 'Minha foto' : p.name;
-    $('#photo-editor').hidden = !mine;
+    $('#photo-editor').hidden = !mine || !editable;
     draw(preview, p, cache.get(p.photoId));
     remove.hidden = !p.photoId;
     save.hidden = true;
@@ -181,5 +227,5 @@ function initPhotos() {
   function restore() {
     if (saved) send(saved).catch(() => toast('Não foi possível recuperar a foto.', true));
   }
-  return {person, sync, clear, restore};
+  return {person, chatAvatar, sync, clear, restore};
 }

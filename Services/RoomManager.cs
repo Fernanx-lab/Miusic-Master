@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using MiusicMaster.Models;
 
@@ -210,10 +211,13 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             var index = room.Messages.FindIndex(m => m.Id == id);
             if (index < 0) throw new HubException("Essa mensagem já saiu do histórico.");
             var message = room.Messages[index];
-            if (!room.Participants.Contains(me) || message.AuthorId != me.Id || message.IsNotice)
+            if (!room.Participants.Contains(me)) throw new HubException("Você saiu da sala.");
+            if (message.IsNotice) throw new HubException("Avisos da sala não podem ser apagados.");
+            if (message.AuthorId != me.Id && room.HostId != me.Id)
                 throw new HubException("Você só pode apagar suas próprias mensagens.");
+            if (message.Deleted) return (room.Code, message);
             ReleaseMessage(room, message);
-            var deleted = new ChatMessage(id, me.Id, message.Author, "", null, message.SentAt,
+            var deleted = new ChatMessage(id, message.AuthorId, message.Author, "", null, message.SentAt,
                 Deleted: true, Revision: message.Revision + 1);
             room.Messages[index] = deleted;
             return (room.Code, deleted);
@@ -447,6 +451,85 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         return room;
     }
 
+    public Room SetResenhaWeekly(string connectionId, bool weekly)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode alterar o ranking do sorteio.");
+            if (room.ResenhaWeekly != weekly)
+            {
+                room.ResenhaWeekly = weekly;
+                if (room.DiscoveryEnabled) InvalidateDiscovery(room);
+            }
+            if (room.UsesRankingDraw && room.Current is null) StartResenha(room);
+        }
+        return room;
+    }
+
+    public Room SetDiscovery(string connectionId, bool enabled)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode alterar as descobertas.");
+            if (room.DiscoveryEnabled == enabled) return room;
+            room.DiscoveryEnabled = enabled;
+            room.DiscoveryFallbackPaused = false;
+            InvalidateDiscovery(room);
+            return room;
+        }
+    }
+
+    private static void InvalidateDiscovery(Room room)
+    {
+        room.DiscoveryVersion++;
+        room.DiscoverySuggestions = null;
+        room.DiscoveryRefreshAfter = default;
+    }
+
+    internal async Task<bool> RefreshDiscovery(Room room, Participant me, YouTubeDataService youtube, CancellationToken ct)
+    {
+        int version;
+        bool weekly;
+        lock (room.Sync)
+        {
+            if (!room.DiscoveryEnabled || room.HostId != me.Id || DateTimeOffset.UtcNow < room.DiscoveryRefreshAfter) return false;
+            version = room.DiscoveryVersion;
+            weekly = room.ResenhaWeekly;
+            room.DiscoveryRefreshAfter = DateTimeOffset.MaxValue;
+        }
+
+        MusicSuggestion[] suggestions = [];
+        try
+        {
+            if (youtube.Enabled)
+                suggestions = rankingStore.ExcludeRankedSongs(await youtube.DiscoverAsync(rankingStore.DiscoverySeeds(weekly), ct));
+        }
+        catch (Exception error) when (error is HubException or JsonException or HttpRequestException or OperationCanceledException
+            or Microsoft.Data.Sqlite.SqliteException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            // A busca opcional nunca interrompe a fila nem o sorteio do ranking.
+        }
+
+        lock (room.Sync)
+        {
+            if (room.DiscoveryVersion != version || room.Participants.Count == 0) return false;
+            if (ct.IsCancellationRequested)
+            {
+                room.DiscoveryRefreshAfter = default;
+                return false;
+            }
+            room.DiscoveryRefreshAfter = DateTimeOffset.UtcNow.AddMinutes(5);
+            var roomTracks = room.History.Concat(room.Queue).Where(track => track.Provider != Provider.Spotify)
+                .Select(track => track.ExternalId).ToHashSet(StringComparer.Ordinal);
+            if (room.Current is { Provider: not Provider.Spotify } current) roomTracks.Add(current.ExternalId);
+            room.DiscoverySuggestions = suggestions.Where(song => !roomTracks.Contains(song.VideoId)).Take(6).ToArray();
+            if (room.DiscoveryFallback && room.Current is null && room.Queue.Count == 0) StartResenha(room);
+            return true;
+        }
+    }
+
     public Room Roulette(string connectionId, bool draw)
     {
         var (room, me) = RequireHost(connectionId);
@@ -467,12 +550,24 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         return room;
     }
 
+    public Room SetBandVisible(string connectionId, bool visible)
+    {
+        var (room, me) = RequireHost(connectionId);
+        lock (room.Sync)
+        {
+            if (room.HostId != me.Id) throw new HubException("Somente o host pode alterar a visibilidade da banda.");
+            room.BandVisible = visible;
+            if (!visible) room.Dance.Stop();
+            return room;
+        }
+    }
+
     public Room? Dance(string connectionId, int mask)
     {
         var (room, me) = Require(connectionId);
         lock (room.Sync)
         {
-            if (!room.Participants.Contains(me)) return null;
+            if (!room.BandVisible || !room.Participants.Contains(me)) return null;
             return room.Dance.Tap(me.Id, mask) ? room : null;
         }
     }
@@ -493,7 +588,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         && room.Participants.Count > 0
         && room.Ratings.ActiveDislikes >= room.DislikesNeeded;
 
-    public (Room Room, ReactionTotals? Totals, bool Skipped) React(string connectionId, string trackId, int choice)
+    public (Room Room, ReactionTotals? Totals, bool Skipped) React(string connectionId, string trackId, int choice, Guid? voterId)
     {
         var (room, me) = Require(connectionId);
         lock (room.Sync)
@@ -503,7 +598,8 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (room.Current is not { } track || track.Id != trackId)
                 throw new HubException("Essa música já terminou.");
             var dj = room.Participants.Find(p => p.Id == track.AddedById)?.Name ?? track.AddedByName;
-            if (!room.Ratings.React(track, me, choice, dj, RankingStore.WeekOf(DateTimeOffset.UtcNow), rankingStore.Record))
+            Action? saveVote = voterId is Guid id ? () => rankingStore.RecordVote(track, id, choice) : null;
+            if (!room.Ratings.React(track, me, choice, dj, saveVote))
                 return (room, null, false);
             var totals = room.Ratings.Totals(track);
             var skipped = Rejected(room);
@@ -570,10 +666,13 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         {
             if (room.Current is not { } current || current.Id != trackId) return null;
             // Alguns players reportam fim imediatamente quando a mídia está bloqueada.
-            if (room.Resenha && current.AddedById.Length == 0 && room.History.Count >= 2 &&
+            if (room.UsesRankingDraw && current.AddedById.Length == 0 && room.History.Count >= 2 &&
                 room.History.TakeLast(2).All(t => t.AddedById.Length == 0 &&
                     t.AddedAt > DateTimeOffset.UtcNow.AddSeconds(-15)))
+            {
                 room.Resenha = false;
+                room.DiscoveryFallbackPaused = true;
+            }
             Advance(room);
         }
         return room;
@@ -650,6 +749,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
                 throw new HubException("Esta pessoa não pode receber um cartão agora.");
             room.Proposal = new HostVote(me.Id, redCardTarget);
             me.NextHostProposal = room.Proposal.Deadline;
+            if (ReviewHostVote(room) is { } approved) return (room, approved);
             if (target != null)
                 return (room, ParticipantNotice(room, me, $"propôs cartão vermelho para {target.Name}. Vote acima do chat!"));
             return (room, ParticipantNotice(room, me, "iniciou um Golpe de Estado para assumir como host. Vote acima do chat!"));
@@ -663,6 +763,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         {
             if (room.ActiveProposal is not { } vote || vote.Id != proposalId || !room.Participants.Contains(me))
                 throw new HubException("Esta votação já terminou.");
+            if (me.Id == vote.TargetId(room.HostId)) throw new HubException("A pessoa alvo não pode votar nesta proposta.");
             if (support) vote.Supporters.Add(me.Id);
             else if (me.Id == vote.CandidateId)
             {
@@ -674,7 +775,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         }
     }
 
-    // Chamado sob o lock da sala após cada voto ou saída.
+    // Chamado sob o lock da sala após a proposta, cada voto ou saída.
     private static ChatMessage? ReviewHostVote(Room room)
     {
         if (room.ActiveProposal is not { } vote) return null;
@@ -688,7 +789,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             RememberMessage(room, notice);
             return notice;
         }
-        if (vote.Supporters.Count < room.HostVotesNeeded) return null;
+        if (vote.Supporters.Count < room.HostVotesNeeded(vote)) return null;
         if (target != null)
         {
             room.Proposal = null;
@@ -702,9 +803,10 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (room.RouletteWinner == target.Id) room.RouletteWinner = null;
             return ParticipantNotice(room, target, "recebeu cartão vermelho! 🟥 5 minutos sem adicionar músicas.");
         }
+        var eligible = room.EligibleHostVoters(vote);
         PromoteHost(room, candidate);
         return ParticipantNotice(room, candidate,
-            $"venceu o Golpe de Estado com {vote.Supporters.Count} de {room.Participants.Count} votos e agora é o host! 👑");
+            $"venceu o Golpe de Estado com {vote.Supporters.Count} de {eligible} votos e agora é o host! 👑");
     }
 
     public Room TransferHost(string connectionId, string participantId)
@@ -797,22 +899,42 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
 
     private void StartResenha(Room room)
     {
-        List<RankedSong> top;
-        try { top = rankingStore.Top(true).Select(s => s.Track).ToList(); }
+        int? week = room.ResenhaWeekly ? RankingStore.WeekOf(DateTimeOffset.UtcNow) : null;
+        RankedSong[] eligibleSongs;
+        try { eligibleSongs = rankingStore.SongsWithPositiveBalance(week); }
         catch (Microsoft.Data.Sqlite.SqliteException)
         {
             room.Resenha = false;
+            room.DiscoveryFallbackPaused = true;
             return;
         }
-        // Exclui as cinco mais recentes, reduzindo a janela em rankings pequenos.
-        foreach (var recent in room.History.TakeLast(5).Reverse())
+        if (eligibleSongs.Length == 0) return;
+
+        var drawnSongs = room.ResenhaDrawnSongs;
+        if (week.HasValue)
         {
-            if (top.Count <= 1 && recent != room.History[^1]) break;
-            top.RemoveAll(t => t.ExternalId == recent.ExternalId &&
-                (t.Provider == Provider.Spotify) == (recent.Provider == Provider.Spotify));
+            drawnSongs = room.ResenhaWeeklyDrawnSongs;
+            if (room.ResenhaWeek != week)
+            {
+                drawnSongs.Clear();
+                room.ResenhaWeek = week;
+            }
         }
-        if (top.Count == 0) return;
-        var song = top[RandomNumberGenerator.GetInt32(top.Count)];
+
+        var candidates = eligibleSongs.Where(song => !drawnSongs.Contains(song.Id)).ToList();
+        if (candidates.Count == 0)
+        {
+            drawnSongs.Clear();
+            candidates.AddRange(eligibleSongs);
+        }
+
+        // Evita repetir a última faixa na transição entre rodadas ou ao sair da fila manual.
+        if (candidates.Count > 1 && room.History.LastOrDefault() is { } last)
+            candidates.RemoveAll(song => song.ExternalId == last.ExternalId &&
+                (song.Provider == Provider.Spotify) == (last.Provider == Provider.Spotify));
+
+        var song = candidates[RandomNumberGenerator.GetInt32(candidates.Count)];
+        drawnSongs.Add(song.Id);
         room.Current = new Track {
             Provider = song.Provider, ExternalId = song.ExternalId, Url = song.Url,
             Title = song.Title, Author = song.Author, Thumbnail = song.Thumbnail,
@@ -835,7 +957,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         {
             room.Current = null;
             room.SetPosition(0, false);
-            if (room.Resenha && room.Participants.Count > 0) StartResenha(room);
+            if (room.UsesRankingDraw && room.Participants.Count > 0) StartResenha(room);
         }
     }
 

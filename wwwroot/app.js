@@ -502,10 +502,12 @@ function leaveToLanding(msg) {
 function initRoom() {
   $('#room-sounds').onchange = e => invoke('SetSounds', e.target.checked)
     .catch(() => { e.target.checked = state?.soundsEnabled === true; });
+  $('#room-band').onchange = e => invoke('SetBandVisible', e.target.checked)
+    .catch(() => { e.target.checked = state?.bandVisible !== false; });
   $('#propose-host').onclick = async () => {
     const hostId = state.hostId;
     if (!await askAction('Golpe de Estado', 'Você se candidata a host. Se a proposta passar, os controles da sala serão seus.', 'Iniciar votação',
-      {icon:'crown', detail:'70% de apoio em até 2 minutos. Seu voto já conta e o host também pode votar.'})) return;
+      {icon:'crown', detail:'São necessários 60% de apoio em até 2 minutos. Seu voto já conta. O host atual fica fora da votação.'})) return;
     $('#participants').open = false;
     invoke('ProposeHost', hostId).catch(() => {});
   };
@@ -749,6 +751,7 @@ function onState(s) {
     $('#name').value = myName;
     localStorage.setItem('jam.name', myName);
   }
+  dance.setVisible(s.bandVisible !== false);
   render();
   dance.receive(s.code, s.dance);
   player.apply(s);
@@ -766,6 +769,7 @@ function render() {
   const s = state;
   $('#open-sounds').hidden = s.soundsEnabled === undefined;
   $('#room-code').textContent = s.code;
+  $('#chat-log').toggleAttribute('data-host', amHost());
 
   // tocando agora
   const cur = s.current;
@@ -820,6 +824,7 @@ function renderHostVote() {
   if (!candidate) return;
   const own = candidate.id === myId;
   const supported = vote.supporters.includes(myId);
+  const eligible = myId !== (vote.redCardTarget ?? state.hostId);
   const target = state.participants.find(p => p.id === vote.redCardTarget);
   const title = target ? '🟥 Cartão vermelho' : '👑 Golpe de Estado';
   panel.setAttribute('aria-label', title);
@@ -827,8 +832,10 @@ function renderHostVote() {
   $('#host-vote-name').textContent = target
     ? candidate.name + ' propõe 5 minutos sem adicionar músicas para ' + target.name + '.'
     : own ? 'Você quer assumir como host.' : candidate.name + ' quer assumir como host.';
-  $('#host-vote-count').textContent = vote.supporters.length + '/' + vote.needed + ' apoios · 70% da sala';
+  $('#host-vote-count').textContent = `${vote.supporters.length}/${vote.needed} apoios · ${vote.eligible} aptos` +
+    (eligible ? '' : ' · Você é o alvo');
   const action = $('#host-vote-action');
+  action.hidden = !eligible;
   action.textContent = own ? 'Cancelar votação' : supported ? 'Retirar apoio' : 'Apoiar';
   action.classList.toggle('primary', !supported);
   action.onclick = async () => {
@@ -848,7 +855,7 @@ function renderHostVote() {
     panel.hidden = true;
     start.hidden = amHost();
     renderPeople();
-    toast('A votação terminou sem atingir 70% de apoio.');
+    toast('A votação terminou sem atingir 60% de apoio.');
   }
   hostVoteTimer = setInterval(tick, 1000);
   tick();
@@ -985,7 +992,7 @@ function renderPeople() {
       card.onclick = async () => {
         const hostId = state.hostId;
         if (!await askAction('Cartão vermelho', `Se a proposta passar, ${p.name} ficará 5 minutos sem adicionar músicas.`, 'Iniciar votação',
-          {icon:'card', detail:'70% de apoio em até 2 minutos. Seu voto já conta.'})) return;
+          {icon:'card', detail:'São necessários 60% de apoio em até 2 minutos. Seu voto já conta. A pessoa indicada fica fora da votação.'})) return;
         $('#participants').open = false;
         invoke('ProposeRedCard', hostId, p.id).catch(() => {});
       };
@@ -998,6 +1005,8 @@ function renderPeople() {
 function renderHostPanel() {
   $('#room-sounds').checked = state.soundsEnabled === true;
   $('#room-sounds').disabled = state.soundsEnabled === undefined;
+  $('#room-band').checked = state.bandVisible !== false;
+  $('#room-band').disabled = state.bandVisible === undefined;
   const panel = $('#host-panel');
   panel.hidden = !amHost();
   if (panel.hidden) return;

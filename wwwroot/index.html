@@ -11,7 +11,7 @@
   <script src="install.js?v=2" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
 
@@ -202,6 +202,14 @@
         </div>
       </div>
 
+      <section class="card" id="discovery-card" aria-labelledby="discovery-title" hidden>
+        <div class="card-head">
+          <h2 id="discovery-title" title="As sugestões vêm de buscas no YouTube pelos estilos ou artistas das músicas mais bem votadas.">🔎 Descobrir semelhantes ativo</h2>
+        </div>
+        <p class="muted small" id="discovery-status" role="status"></p>
+        <ul class="list" id="discovery-list" hidden></ul>
+      </section>
+
       <div class="card" id="history-card" hidden>
         <div class="card-head"><h2>Já tocaram</h2></div>
         <ul id="history" class="list history"></ul>
@@ -272,11 +280,23 @@
       <div class="card" id="host-panel" hidden>
         <label class="toggle"><input type="checkbox" id="room-sounds"> Permitir efeitos sonoros na sala</label>
         <div class="card-head"><h2>👑 Painel do host</h2></div>
+        <label class="toggle"><input type="checkbox" id="room-band" checked> Mostrar banda na sala</label>
         <label class="toggle"><input type="checkbox" id="resenha"> 🎲 Modo Resenha</label>
-        <p class="muted small">Quando a fila acabar, sorteia uma das 15 mais curtidas.</p>
+        <label class="field">
+          <span>Ranking do sorteio</span>
+          <select id="resenha-ranking" aria-describedby="resenha-help">
+            <option value="general">Ranking geral</option>
+            <option value="weekly">Ranking da semana</option>
+          </select>
+        </label>
+        <p class="muted small" id="resenha-help">Quando a fila acabar, sorteia músicas com mais curtidas do que dislikes no ranking escolhido, sem repetir na mesma rodada.</p>
+        <label class="toggle" title="Busca sugestões no YouTube pelos estilos e artistas das faixas mais bem votadas. Se a busca ficar sem sugestões, usa o sorteio do ranking.">
+          <input type="checkbox" id="discovery-enabled" aria-describedby="discovery-help"> 🔎 Descobrir semelhantes
+        </label>
+        <p class="muted small" id="discovery-help">Mostra links de faixas parecidas para toda a sala. Sem sugestões, usa o sorteio do ranking.</p>
         <button class="btn" id="roulette">🎰 Girar roleta musical</button>
         <p class="muted small">A primeira música que a pessoa sorteada adicionar vai para o início da fila.</p>
-        <label class="toggle"><input type="checkbox" id="auto-dislikes"> Pular com 70% de dislikes</label>
+        <label class="toggle"><input type="checkbox" id="auto-dislikes"> Pular com 60% de dislikes</label>
         <p class="muted small">Conta todos os participantes conectados, inclusive o host.</p>
         <p class="muted">Permissões padrão para quem entrar:</p>
         <div id="default-perms" class="perm-grid"></div>
@@ -403,10 +423,10 @@
 <script src="sticker-gallery.js?v=2"></script>
 <script src="chat-extras.js?v=4"></script>
 <script src="soundboard.js?v=10"></script>
-<script src="chat.js?v=34"></script>
-<script src="photos.js?v=15"></script>
-<script src="ratings.js?v=24"></script>
-<script src="dance.js?v=6"></script>
-<script src="app.js?v=35"></script>
+<script src="chat.js?v=36"></script>
+<script src="photos.js?v=16"></script>
+<script src="ratings.js?v=28"></script>
+<script src="dance.js?v=7"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>

@@ -11,6 +11,8 @@ public static partial class MusicLinkParser
     [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
     private static partial Regex YouTubeIdRegex();
 
+    internal static bool IsYouTubeVideoId(string id) => YouTubeIdRegex().IsMatch(id);
+
     [GeneratedRegex(@"^spotify:(track|album|playlist|episode|show):([A-Za-z0-9]{22})$", RegexOptions.IgnoreCase)]
     private static partial Regex SpotifyUriRegex();
 
