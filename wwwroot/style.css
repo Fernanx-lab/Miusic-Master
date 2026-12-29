@@ -496,6 +496,25 @@ dialog::backdrop { background: #050711bd; }
 .sound-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
 .media-library { max-width: 720px; width: calc(100% - 24px); margin: 24px auto; }
 .media-library .card-head { flex-wrap: wrap; gap: 8px; }
+.media-library > header .sound-actions { align-items: center; }
+#admin-rooms { margin-block: 18px; padding-block: 14px; border-block: 1px solid var(--border); }
+#admin-room-list details { padding: 10px 12px; margin-top: 6px; border-radius: 9px; background: var(--bg-2); }
+#admin-room-list summary { cursor: pointer; overflow-wrap: anywhere; }
+#admin-room-list ul { padding-inline-start: 22px; margin-block: 8px 0; }
+#admin-room-list li { overflow-wrap: anywhere; }
+#admin-machines { margin-block: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+#admin-machine-list > li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px;
+  background: var(--bg-2); border-radius: 9px; overflow-wrap: anywhere;
+}
+#admin-machine-list .machine-entry { flex: 1 1 150px; min-width: 0; }
+#admin-machine-list code { display: block; margin-top: 3px; color: var(--muted); }
+.machine-label {
+  max-width: 100%; padding: 2px 0; background: none; border: 0; color: var(--accent-2);
+  font: inherit; text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#machine-editor h2 { color: var(--text); margin-bottom: 12px; }
 #media-items > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; background: var(--bg-2); border-radius: 9px; margin-block: 6px; overflow-wrap: anywhere; }
 #media-items small { display: block; color: var(--muted); }
 #media-items > li > div:first-of-type { flex: 1 1 135px; min-width: 0; }

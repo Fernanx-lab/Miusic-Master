@@ -66,6 +66,7 @@ builder.Services.AddSingleton<StickerStore>();
 builder.Services.AddSingleton<JamDatabase>();
 builder.Services.AddSingleton<Soundboard>();
 builder.Services.AddSingleton<MediaCatalog>();
+builder.Services.AddSingleton<MachineNameStore>();
 builder.Services.AddSingleton<RankingStore>();
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient<YouTubeDataService>(c =>
