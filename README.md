@@ -143,7 +143,7 @@ O botão de áudio ao lado de **Chat** abre os controles de som. Em **Notificaç
 
 - **Responder** · Use a seta ↩ na mensagem. Clique na citação para localizar o original. Se ele for apagado ou sair do histórico, a citação perde o conteúdo.
 - **Mencionar** · Digite @ e escolha um nome com o mouse ou as setas e Enter. Quem for mencionado recebe um aviso dentro do aplicativo e vê a mensagem destacada. Apelidos iguais recebem o mesmo destaque.
-- **Enquete** · No menu ao lado do campo de mensagem, escolha **Enquete**. Escreva a pergunta e de duas a cinco opções diferentes. Cada participação tem um voto. Escolha outra opção para trocar ou repita a mesma para retirar. Só quem criou a enquete pode encerrá-la, durante a participação original. Os votos continuam no placar após a saída. Se o autor sair ou reconectar, a enquete continua aberta até sair das últimas 200 mensagens ou a sala acabar.
+- **Enquete** · No menu ao lado do campo de mensagem, escolha **Enquete**. Escreva a pergunta e de duas a cinco opções diferentes. Cada navegador tem um voto, mesmo com várias abas. Escolha outra opção para trocar ou repita a mesma para retirar. Só quem criou a enquete pode encerrá-la, durante a participação original. Os votos continuam no placar após a saída. Se o autor sair ou reconectar, a enquete continua aberta até sair das últimas 200 mensagens ou a sala acabar.
 - **Imagem** · Arraste um arquivo para o chat ou cole com Ctrl + V. Confira a prévia, acrescente uma legenda se quiser e envie. Para trocar a imagem, solte outra no chat. Clique na imagem enviada para ampliar. **Transformar em figurinha** abre o editor e **Salvar** publica uma cópia para todas as salas.
 
 O navegador aceita PNG, JPG e WebP de até 10 MB e reduz a imagem para WebP de até 1600 px no maior lado e 500 KB. Há um intervalo de 3 segundos entre envios de imagem. A leitura exige participação na sala. O arquivo temporário é removido quando o envio é apagado, sai das últimas 200 mensagens ou a sala é encerrada.
@@ -184,7 +184,7 @@ Em **Participantes → Minha foto**, escolha uma imagem, confira o recorte centr
 
 **Palco da sala** · O gato canta com o robô no teclado, o sapo na bateria, a joaninha no pandeiro, a coelha na guitarra, o pinguim nas maracas e a criatura peluda no saxofone. O palco começa visível e o host pode ocultá-lo para todos em **Mostrar banda na sala**. Clique nos músicos para animar a banda ou nas caixas de som para fazê-las pulsar. Quando os dislikes superam os likes, o palco fica vermelho e cada clique em um músico joga lixo nele. O empate encerra a vaia. Dá para animar vários ao mesmo tempo, inclusive com a fila vazia. Durante o show, notas amarelas acompanham seus toques e notas rosas aparecem quando outra pessoa clica. Com o teclado, use Tab e Espaço. A animação respeita a preferência de movimento reduzido.
 
-**Reações** · Use 👍 ou 👎 na música atual. Clique novamente para retirar ou escolha a outra reação para trocar. As outras pessoas veem os totais e o emoji, sem o nome de quem reagiu. O placar ao vivo considera os participantes conectados e zera a cada reprodução.
+**Reações** · Use 👍 ou 👎 na música atual. Clique novamente para retirar ou escolha a outra reação para trocar. As outras pessoas veem os totais e o emoji, sem o nome de quem reagiu. O placar ao vivo considera as pessoas conectadas e zera a cada reprodução. Abas do mesmo navegador dividem uma única reação.
 
 **Ranking geral** · Ao lado de **Fila**, abra **Mais curtidas** ou **Mais rejeitadas**. Cada lista mostra até 15 músicas com pelo menos uma reação daquele tipo, em ordem decrescente. A mesma música pode aparecer nas duas. O ranking soma reações de todas as salas e sobrevive ao encerramento delas. Em empate, vem primeiro a faixa cadastrada antes no ranking. **Colocar na fila** usa as permissões e os limites normais e atribui a nova inclusão a quem clicou.
 
@@ -224,7 +224,9 @@ Para pedir o avanço de outra faixa, use 👎. Abaixo das reações, veja quanto
 
 ### 👑 Golpe de Estado
 
-Se o host continua conectado, mas está ausente, abra **Participantes → Golpe de Estado** e confirme. Você se candidata a host e já começa com um voto. A sala tem dois minutos para apoiar a proposta acima do chat. Cada pessoa pode retirar o próprio apoio e quem iniciou pode cancelar. Só uma votação fica aberta por vez. Cada participante pode iniciar uma proposta a cada dois minutos.
+Se o host continua conectado, mas está ausente, abra **Participantes → Golpe de Estado** e confirme. Você se candidata a host e já começa com um voto. A sala tem dois minutos para apoiar a proposta acima do chat. Cada pessoa pode retirar o próprio apoio e quem iniciou pode cancelar. Só uma votação fica aberta por vez. Cada pessoa pode iniciar uma proposta a cada dois minutos.
+
+Abas do mesmo navegador contam como uma pessoa só: têm um voto, somam um no total de presentes e dividem os intervalos de propostas e de efeitos sonoros. Outro navegador, outro perfil do Chrome ou uma janela anônima ainda contam como outra pessoa.
 
 É preciso atingir 60% dos presentes, excluindo o host atual do cálculo e da votação, com arredondamento para cima. Com dez pessoas, são necessários seis apoios entre os nove aptos. A quantidade necessária acompanha as entradas e saídas. Se o candidato sair ou o host mudar, a votação termina. Com a aprovação, o novo host assume os controles e o anterior volta às permissões padrão da sala.
 
@@ -232,7 +234,7 @@ Se o host continua conectado, mas está ausente, abra **Participantes → Golpe 
 
 Em **Participantes**, escolha **Cartão vermelho** na pessoa desejada. A proposta dura dois minutos e exige 60% dos presentes, arredondados para cima. A pessoa indicada fica fora do cálculo e da votação. O host pode votar se outra pessoa for o alvo. O voto inicial já conta. Só pode haver uma votação de moderação por vez.
 
-A aprovação suspende por cinco minutos a inclusão de músicas por link, busca, playlist, histórico e ranking. O restante das permissões continua igual. O cartão acompanha o navegador na mesma sala durante esse prazo, inclusive após recarregar ou trocar de apelido. A identificação é pelo cookie anônimo da entrada, sem conta ou registro permanente.
+A aprovação suspende por cinco minutos a inclusão de músicas por link, busca, playlist, histórico e ranking. O restante das permissões continua igual. O cartão acompanha o navegador na mesma sala durante esse prazo, em todas as abas e inclusive após recarregar ou trocar de apelido. A identificação é pelo mesmo cookie anônimo dos votos, sem conta ou registro permanente.
 
 ### Busca por nome e importação de playlist (YouTube)
 

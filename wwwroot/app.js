@@ -831,7 +831,7 @@ function renderHostVote() {
   $('#host-vote-name').textContent = target
     ? candidate.name + ' propõe 5 minutos sem adicionar músicas para ' + target.name + '.'
     : own ? 'Você quer assumir como host.' : candidate.name + ' quer assumir como host.';
-  $('#host-vote-count').textContent = `${vote.supporters.length}/${vote.needed} apoios · ${vote.eligible} aptos` +
+  $('#host-vote-count').textContent = `${vote.votes}/${vote.needed} apoios · ${vote.eligible} aptos` +
     (eligible ? '' : ' · Você é o alvo');
   const action = $('#host-vote-action');
   action.hidden = !eligible;

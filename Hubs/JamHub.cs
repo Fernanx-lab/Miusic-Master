@@ -18,7 +18,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
     public async Task<JoinResult> CreateRoom(string name)
     {
         await HandleLeave();
-        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryBrowser(Context), ClientIp());
+        var (room, me) = rooms.CreateRoom(Context.ConnectionId, name, guard.TryVoter(Context) ?? guard.TryBrowser(Context), ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         logger.LogInformation("Sala criada");
         lock (room.Sync) return new JoinResult(me.Id, room.Snapshot(), room.Messages.ToArray(), me.MediaToken);
@@ -29,7 +29,7 @@ public class JamHub(RoomManager rooms, MetadataService metadata, YouTubeDataServ
         var browser = guard.Browser(Context);
         var target = guard.Resolve(browser, () => code is { Length: <= 12 } ? rooms.Get(code) : null);
         await HandleLeave();
-        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, browser, ClientIp());
+        var (room, me, notice) = rooms.JoinRoom(Context.ConnectionId, target, name, guard.TryVoter(Context) ?? browser, ClientIp());
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Clients.OthersInGroup(room.Code).SendAsync("ChatMessage", room.Code, notice);
         await Broadcast(room);

@@ -1,6 +1,10 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "releases": [
+    { "version": "1.6.2", "items": [
+      "Abas repetidas no mesmo navegador agora contam como uma pessoa só: um voto no Golpe de Estado, no Cartão vermelho, nas enquetes e em 👍/👎.",
+      "Os intervalos entre efeitos sonoros e entre propostas de votação valem para todas as abas."
+    ] },
     { "version": "1.6.1", "items": [
       "➕ Em Descobrir semelhantes, cada sugestão tem miniatura e o botão Adicionar à fila.",
       "O botão de reduzir ou ampliar o vídeo fica sobre o próprio vídeo e aparece ao passar o mouse."

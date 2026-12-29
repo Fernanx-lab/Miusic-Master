@@ -6,6 +6,13 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.6.2 · Uma pessoa, um voto
+
+- Abas do mesmo navegador contam como uma pessoa só em **Golpe de Estado**, **Cartão vermelho**, 👍/👎, enquetes e reações do chat. Dá para continuar na sala com vários apelidos, mas sem somar votos.
+- O intervalo de 15 segundos entre efeitos sonoros e o de dois minutos entre propostas valem para todas as abas, inclusive ao sair e entrar de novo.
+- O **Cartão vermelho** suspende todas as abas da pessoa.
+- Outro navegador, outro perfil do Chrome ou uma janela anônima ainda contam como outra pessoa.
+
 ## v1.6.1 · Sugestões direto na fila
 
 - Em **Descobrir semelhantes**, cada sugestão mostra miniatura e o botão **Adicionar à fila**, para quem tem permissão de adicionar músicas. Se a sala estiver sem música, a faixa começa a tocar.

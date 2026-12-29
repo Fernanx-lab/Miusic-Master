@@ -13,11 +13,12 @@ public partial class RoomManager
             if (!room.Participants.Contains(me) || !room.SoundsEnabled)
                 throw new HubException("Os sons estão desativados nesta sala.");
             var now = DateTimeOffset.UtcNow;
-            if (now - me.LastSoundAt < TimeSpan.FromSeconds(15))
+            if (room.NextSounds.GetValueOrDefault(me.PersonId) > now)
                 throw new HubException("Aguarde 15 segundos entre seus efeitos sonoros.");
             if (now - room.LastSoundAt < TimeSpan.FromSeconds(3))
                 throw new HubException("Aguarde três segundos entre efeitos na sala.");
-            room.LastSoundAt = me.LastSoundAt = now;
+            room.LastSoundAt = now;
+            Room.SetDeadline(room.NextSounds, me.PersonId, now.AddSeconds(15));
             var message = ParticipantNotice(room, me, $"reproduziu {clip.Emoji} {clip.Label ?? clip.Name}");
             return (room.Code, message);
         }
@@ -86,12 +87,12 @@ public partial class RoomManager
                 if (choice < 0 || choice >= poll.Options.Length) throw new HubException("Opção inválida.");
                 if (!room.PollVotes.TryGetValue(id, out var votes)) room.PollVotes[id] = votes = new();
                 var counts = (int[])poll.Counts.Clone();
-                var previous = votes.GetValueOrDefault(me.Id, -1);
+                var previous = votes.GetValueOrDefault(me.PersonId, -1);
                 if (previous >= 0) counts[previous]--;
-                if (previous == choice) votes.Remove(me.Id);
+                if (previous == choice) votes.Remove(me.PersonId);
                 else
                 {
-                    votes[me.Id] = choice;
+                    votes[me.PersonId] = choice;
                     counts[choice]++;
                 }
                 poll = poll with { Counts = counts };

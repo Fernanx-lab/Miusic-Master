@@ -125,7 +125,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (Get(room.Code) != room) throw new HubException("Essa sala foi encerrada.");
             if (room.Participants.Count >= MaxParticipantsPerRoom)
                 throw new HubException("A sala está cheia.");
-            if (browser is Guid id) me.RedCardUntil = room.RedCards.GetValueOrDefault(id);
+            me.RedCardUntil = room.RedCards.GetValueOrDefault(me.PersonId);
             room.Participants.Add(me);
             _mediaSessions[me.MediaToken] = room;
             _connections[connectionId] = (room.Code, me.Id);
@@ -146,7 +146,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (left is null) return (room, null, null, null);
             room.Participants.Remove(left);
             _mediaSessions.TryRemove(left.MediaToken, out _);
-            RemoveParticipantFeedback(room, left.Id);
+            RemoveParticipantFeedback(room, left);
 
             if (room.Participants.Count == 0)
             {
@@ -236,8 +236,8 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (index < 0) throw new HubException("Essa mensagem não está disponível.");
             var message = room.Messages[index];
             if (!room.MessageVotes.TryGetValue(id, out var votes)) room.MessageVotes[id] = votes = new();
-            if (votes.GetValueOrDefault(me.Id) == emoji) votes.Remove(me.Id);
-            else votes[me.Id] = emoji;
+            if (votes.GetValueOrDefault(me.PersonId) == emoji) votes.Remove(me.PersonId);
+            else votes[me.PersonId] = emoji;
             var updated = message with {
                 Reactions = votes.Values.CountBy(value => value).ToDictionary(),
                 Revision = message.Revision + 1
@@ -630,13 +630,16 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         }
     }
 
-    private void RemoveParticipantFeedback(Room room, string id)
+    // Chamado depois de tirar a participação da lista.
+    private void RemoveParticipantFeedback(Room room, Participant left)
     {
-        // O voto continua no placar, mas a participação encerrada não pode mais alterá-lo.
-        foreach (var votes in room.PollVotes.Values) votes.Remove(id);
-        room.Proposal?.Supporters.Remove(id);
-        if (room.RouletteWinner == id) room.RouletteWinner = null;
-        room.Ratings.Leave(id);
+        if (room.RouletteWinner == left.Id) room.RouletteWinner = null;
+        // Fechar uma aba não retira os votos de quem continua na sala por outra.
+        if (!room.Participants.Any(p => p.PersonId == left.PersonId))
+        {
+            room.Proposal?.Supporters.Remove(left.PersonId);
+            room.Ratings.Leave(left.PersonId);
+        }
         if (Rejected(room)) Advance(room);
     }
 
@@ -750,7 +753,7 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if (target.Id == me.Id) throw new HubException("Você não pode remover a si mesmo.");
             room.Participants.Remove(target);
             _mediaSessions.TryRemove(target.MediaToken, out _);
-            RemoveParticipantFeedback(room, target.Id);
+            RemoveParticipantFeedback(room, target);
             _connections.TryRemove(target.ConnectionId, out _);
             return (room, target, ReviewHostVote(room));
         }
@@ -764,13 +767,15 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
             if ((me.IsHost && redCardTarget == null) || !room.Participants.Contains(me) || room.HostId != hostId)
                 throw new HubException("A sala mudou. Confira quem é o host.");
             if (room.ActiveProposal != null) throw new HubException("Já existe uma votação em andamento.");
-            if (me.NextHostProposal > DateTimeOffset.UtcNow)
+            if (redCardTarget == null && me.PersonId == room.PersonOf(room.HostId))
+                throw new HubException("Você já é o host em outra aba deste navegador.");
+            if (room.NextProposals.GetValueOrDefault(me.PersonId) > DateTimeOffset.UtcNow)
                 throw new HubException("Aguarde dois minutos entre propostas.");
             var target = room.Participants.Find(p => p.Id == redCardTarget);
-            if (redCardTarget != null && (target == null || target == me || target.Suspended))
+            if (redCardTarget != null && (target == null || target.PersonId == me.PersonId || target.Suspended))
                 throw new HubException("Esta pessoa não pode receber um cartão agora.");
-            room.Proposal = new HostVote(me.Id, redCardTarget);
-            me.NextHostProposal = room.Proposal.Deadline;
+            room.Proposal = new HostVote(me.Id, me.PersonId, redCardTarget);
+            Room.SetDeadline(room.NextProposals, me.PersonId, room.Proposal.Deadline);
             if (ReviewHostVote(room) is { } approved) return (room, approved);
             if (target != null)
                 return (room, ParticipantNotice(room, me, $"propôs cartão vermelho para {target.Name}. Vote acima do chat!"));
@@ -785,14 +790,14 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         {
             if (room.ActiveProposal is not { } vote || vote.Id != proposalId || !room.Participants.Contains(me))
                 throw new HubException("Esta votação já terminou.");
-            if (me.Id == vote.TargetId(room.HostId)) throw new HubException("A pessoa alvo não pode votar nesta proposta.");
-            if (support) vote.Supporters.Add(me.Id);
-            else if (me.Id == vote.CandidateId)
+            if (me.PersonId == room.PersonOf(vote.TargetId(room.HostId))) throw new HubException("A pessoa alvo não pode votar nesta proposta.");
+            if (support) vote.Supporters.Add(me.PersonId);
+            else if (me.PersonId == vote.CandidatePerson)
             {
                 room.Proposal = null;
                 return (room, ParticipantNotice(room, me, "cancelou a votação."));
             }
-            else vote.Supporters.Remove(me.Id);
+            else vote.Supporters.Remove(me.PersonId);
             return (room, ReviewHostVote(room));
         }
     }
@@ -815,14 +820,13 @@ public partial class RoomManager(StickerStore stickers, RankingStore rankingStor
         if (target != null)
         {
             room.Proposal = null;
-            target.RedCardUntil = DateTimeOffset.UtcNow.AddMinutes(5);
-            if (target.BrowserId is Guid browser)
+            var until = DateTimeOffset.UtcNow.AddMinutes(5);
+            Room.SetDeadline(room.RedCards, target.PersonId, until);
+            foreach (var tab in room.Participants.Where(p => p.PersonId == target.PersonId))
             {
-                foreach (var entry in room.RedCards.Where(x => x.Value <= DateTimeOffset.UtcNow).ToArray())
-                    room.RedCards.Remove(entry.Key);
-                room.RedCards[browser] = target.RedCardUntil;
+                tab.RedCardUntil = until;
+                if (room.RouletteWinner == tab.Id) room.RouletteWinner = null;
             }
-            if (room.RouletteWinner == target.Id) room.RouletteWinner = null;
             return ParticipantNotice(room, target, "recebeu cartão vermelho! 🟥 5 minutos sem adicionar músicas.");
         }
         var eligible = room.EligibleHostVoters(vote);

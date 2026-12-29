@@ -11,7 +11,9 @@ public record ReactionTotals(string? TrackId, long Revision, int Likes, int Disl
 // A pontuação dos DJs dura até o encerramento da sala.
 public sealed class MusicRatings
 {
+    // Por PersonId: abas do mesmo navegador dividem uma única reação.
     private readonly Dictionary<string, int> _choices = new();
+    private readonly HashSet<string> _away = [];
     private readonly Dictionary<string, Scores> _scores = new();
     private sealed class Scores(string name)
     {
@@ -41,32 +43,36 @@ public sealed class MusicRatings
     }
 
     public ReactionTotals Totals(Track? track) => new(track?.Id, _revision,
-        _choices.Values.Count(v => v == 1), ActiveDislikes,
+        Active(1), ActiveDislikes,
         _awards ??= new(Leader(s => s.Likes), Leader(s => s.Dislikes), Leader(s => s.Rejected)));
 
     public void EndTrack()
     {
         _choices.Clear();
+        _away.Clear();
         _revision++;
     }
 
-    public int ActiveDislikes => _choices.Values.Count(v => v == -1);
+    private int Active(int choice) => _choices.Count(c => c.Value == choice && !_away.Contains(c.Key));
 
-    // A reação já registrada continua no ranking, mas sai do placar ao vivo.
-    public void Leave(string id)
+    public int ActiveDislikes => Active(-1);
+
+    // A reação sai do placar ao vivo, mas é lembrada: voltar à sala não permite pontuar o DJ de novo.
+    public void Leave(string personId)
     {
-        if (_choices.Remove(id)) _revision++;
+        if (_choices.ContainsKey(personId) && _away.Add(personId)) _revision++;
     }
 
     public bool React(Track track, Participant voter, int choice, string djName, Action? saveVote)
     {
-        var previous = _choices.GetValueOrDefault(voter.Id);
-        if (previous == choice) return false;
+        var previous = _choices.GetValueOrDefault(voter.PersonId);
+        if (previous == choice && !_away.Contains(voter.PersonId)) return false;
         var likes = (choice == 1 ? 1 : 0) - (previous == 1 ? 1 : 0);
         var dislikes = (choice == -1 ? 1 : 0) - (previous == -1 ? 1 : 0);
         saveVote?.Invoke();
-        if (choice == 0) _choices.Remove(voter.Id);
-        else _choices[voter.Id] = choice;
+        _away.Remove(voter.PersonId);
+        if (choice == 0) _choices.Remove(voter.PersonId);
+        else _choices[voter.PersonId] = choice;
         if (track.AddedById.Length > 0)
         {
             var score = Update(track.AddedById, djName);
