@@ -59,11 +59,12 @@ public class Participant
     public Guid MediaToken { get; } = Guid.NewGuid();
     public ParticipantPhoto? Photo { get; set; }
     public DateTimeOffset LastMessageAt { get; set; }
-    public DateTimeOffset LastSoundAt { get; set; }
     public DateTimeOffset LastImageAt { get; set; }
-    public DateTimeOffset NextHostProposal { get; set; }
     public DateTimeOffset RedCardUntil { get; set; }
-    public Guid? BrowserId { get; init; }
+    internal Guid? BrowserId { get; init; }
+    /// <summary>Quem está por trás da participação: abas do mesmo navegador contam como uma pessoa só.
+    /// Vem de um cookie; nunca enviar aos clientes.</summary>
+    internal string PersonId => BrowserId?.ToString("N") ?? Id;
     internal string? RemoteIpAddress { get; init; }
     public bool Suspended => RedCardUntil > DateTimeOffset.UtcNow;
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
@@ -89,17 +90,20 @@ public class Track
     public DateTimeOffset AddedAt { get; init; } = DateTimeOffset.UtcNow;
 }
 
-public sealed class HostVote(string candidateId, string? redCardTarget = null)
+public sealed class HostVote(string candidateId, string candidatePerson, string? redCardTarget = null)
 {
     public string? RedCardTarget { get; } = redCardTarget;
     public Guid Id { get; } = Guid.NewGuid();
     public string CandidateId { get; } = candidateId;
-    public HashSet<string> Supporters { get; } = [candidateId];
+    internal string CandidatePerson { get; } = candidatePerson;
+    /// <summary>PersonId de quem apoia, para abas repetidas não somarem votos.</summary>
+    internal HashSet<string> Supporters { get; } = [candidatePerson];
     public DateTimeOffset Deadline { get; } = DateTimeOffset.UtcNow.AddMinutes(2);
     public string TargetId(string hostId) => RedCardTarget ?? hostId;
 }
 
-public record HostVoteState(Guid Id, string CandidateId, string[] Supporters, int Needed, int Eligible, int RemainingMs, string? RedCardTarget);
+public record HostVoteState(Guid Id, string CandidateId, string[] Supporters, int Needed, int Eligible, int RemainingMs, string? RedCardTarget,
+    int Votes);
 
 public class Room
 {
@@ -126,14 +130,30 @@ public class Room
     public Dictionary<long, Dictionary<string, string>> MessageVotes { get; } = new();
     public Dictionary<long, Dictionary<string, int>> PollVotes { get; } = new();
     public Dictionary<Guid, FileStream> ChatImages { get; } = new();
-    public Dictionary<Guid, DateTimeOffset> RedCards { get; } = new();
+    // Prazos por PersonId: valem para todas as abas e continuam após sair e entrar de novo.
+    internal Dictionary<string, DateTimeOffset> RedCards { get; } = new();
+    internal Dictionary<string, DateTimeOffset> NextSounds { get; } = new();
+    internal Dictionary<string, DateTimeOffset> NextProposals { get; } = new();
+
+    internal static void SetDeadline(Dictionary<string, DateTimeOffset> deadlines, string personId, DateTimeOffset until)
+    {
+        foreach (var entry in deadlines.Where(x => x.Value <= DateTimeOffset.UtcNow).ToArray()) deadlines.Remove(entry.Key);
+        deadlines[personId] = until;
+    }
+
+    internal int People => Participants.DistinctBy(p => p.PersonId).Count();
+    internal string? PersonOf(string? participantId) => Participants.Find(p => p.Id == participantId)?.PersonId;
     public List<ChatMessage> Messages { get; } = [];
-    public int DislikesNeeded => (int)Math.Ceiling(Participants.Count * ApprovalPercent / 100m);
+    public int DislikesNeeded => (int)Math.Ceiling(People * ApprovalPercent / 100m);
     public long LastMessageId { get; set; }
     public required string Code { get; init; }
     public string HostId { get; set; } = "";
     public HostVote? Proposal { get; set; }
-    internal int EligibleHostVoters(HostVote vote) => Participants.Count(p => p.Id != vote.TargetId(HostId));
+    internal int EligibleHostVoters(HostVote vote)
+    {
+        var target = PersonOf(vote.TargetId(HostId));
+        return Participants.Where(p => p.PersonId != target).DistinctBy(p => p.PersonId).Count();
+    }
     internal int HostVotesNeeded(HostVote vote) => (int)Math.Ceiling(EligibleHostVoters(vote) * ApprovalPercent / 100m);
     public HostVote? ActiveProposal => Proposal is { } vote && vote.Deadline > DateTimeOffset.UtcNow ? vote : null;
     public List<Participant> Participants { get; } = [];
@@ -142,6 +162,8 @@ public class Room
     public Track? Current { get; set; }
     public bool IsPlaying { get; set; }
     public double Position { get; set; }
+    /// <summary>Muda só quando alguém escolhe outro ponto da faixa; distingue isso da posição estimada.</summary>
+    public int SeekRevision { get; set; }
     public DateTimeOffset PositionUpdatedAt { get; set; } = DateTimeOffset.UtcNow;
     public Permissions DefaultPermissions { get; set; } = new();
     public DateTimeOffset CreatedAt { get; } = DateTimeOffset.UtcNow;
@@ -163,8 +185,9 @@ public class Room
     public RoomState Snapshot() => new(
         Code,
         HostId,
-        ActiveProposal is { } vote ? new HostVoteState(vote.Id, vote.CandidateId, vote.Supporters.ToArray(),
-            HostVotesNeeded(vote), EligibleHostVoters(vote), (int)(vote.Deadline - DateTimeOffset.UtcNow).TotalMilliseconds, vote.RedCardTarget) : null,
+        ActiveProposal is { } vote ? new HostVoteState(vote.Id, vote.CandidateId,
+            Participants.Where(p => vote.Supporters.Contains(p.PersonId)).Select(p => p.Id).ToArray(),
+            HostVotesNeeded(vote), EligibleHostVoters(vote), (int)(vote.Deadline - DateTimeOffset.UtcNow).TotalMilliseconds, vote.RedCardTarget, vote.Supporters.Count) : null,
         Participants.Select(p => new ParticipantDto(p.Id, p.Name, p.IsHost, p.Permissions.Clone(), p.JoinedAt, p.Photo?.Id,
             p.Suspended ? (int)(p.RedCardUntil - DateTimeOffset.UtcNow).TotalMilliseconds : 0)).ToList(),
         Queue.ToList(),
@@ -173,7 +196,7 @@ public class Room
         IsPlaying,
         CurrentPosition(),
         DefaultPermissions.Clone(), DislikesNeeded,
-        AutoSkipDislikes, Ratings.Totals(Current), Resenha, ResenhaWeekly, RouletteWinner, Dance.Snapshot(), BandVisible, SoundsEnabled,
+        AutoSkipDislikes, Ratings.Totals(Current), Resenha, ResenhaWeekly, RouletteWinner, Dance.Snapshot(), BandVisible, SoundsEnabled, SeekRevision,
         new(DiscoveryEnabled, DiscoverySuggestions, DiscoveryFallback));
 }
 
@@ -198,7 +221,7 @@ public record RoomState(
     double Position,
     Permissions DefaultPermissions, int DislikesNeeded,
     bool AutoSkipDislikes, ReactionTotals Reactions, bool Resenha, bool ResenhaWeekly, string? RouletteWinner, DancePulse[] Dance,
-    bool BandVisible, bool SoundsEnabled,
+    bool BandVisible, bool SoundsEnabled, int SeekRevision,
     DiscoveryState Discovery)
 {
     // Abas anteriores à 1.3.3 leem skipVotes.length mesmo com a votação oculta.

@@ -6,6 +6,42 @@ Detalhes de uso de cada recurso estão no [README](README.md).
 
 ---
 
+## v1.6.2 · Uma pessoa, um voto
+
+- Abas do mesmo navegador contam como uma pessoa só em **Golpe de Estado**, **Cartão vermelho**, 👍/👎, enquetes e reações do chat. Dá para continuar na sala com vários apelidos, mas sem somar votos.
+- O intervalo de 15 segundos entre efeitos sonoros e o de dois minutos entre propostas valem para todas as abas, inclusive ao sair e entrar de novo.
+- O **Cartão vermelho** suspende todas as abas da pessoa.
+- Outro navegador, outro perfil do Chrome ou uma janela anônima ainda contam como outra pessoa.
+
+## v1.6.1 · Sugestões direto na fila
+
+- Em **Descobrir semelhantes**, cada sugestão mostra miniatura e o botão **Adicionar à fila**, para quem tem permissão de adicionar músicas. Se a sala estiver sem música, a faixa começa a tocar.
+- **Reduzir vídeo** e **Ampliar vídeo** ficam sobre o canto do vídeo: aparecem ao passar o mouse ou pelo teclado, e ficam sempre visíveis em telas de toque.
+
+## v1.6.0 · Resenha sem repetição e votações
+
+- O **Modo Resenha** sorteia entre todas as músicas com mais curtidas do que dislikes, sem repetir na mesma rodada. O host escolhe o ranking geral ou o da semana.
+- **Descobrir semelhantes** mostra à sala links de músicas parecidas com as mais bem votadas. Sem sugestões, a sala usa o sorteio do ranking.
+- O pulo por dislikes, o **Golpe de Estado** e o **Cartão vermelho** passam de 70% para 60%. A pessoa alvo não vota nem entra na conta.
+- O ranking conta um voto por navegador em cada música, com um cookie anônimo de um ano.
+- O chat mostra a foto de quem escreveu, e o host pode apagar mensagens de qualquer pessoa. O host também pode ocultar a banda.
+- **Para quem cuida do servidor:** a Administração lista as salas abertas e permite dar nome às máquinas por IP. O banco ganha as tabelas `MusicVotes` e `AdminMachineNames`.
+
+## v1.5.7 · Início das músicas sem repetição
+
+- Quem carregava a música antes do host era puxado para trás segundos depois do início. Agora, quem está até oito segundos à frente continua ouvindo sem repetir o trecho.
+- Uma única sincronização atrasada não move mais o player, e atualizações da sala não reposicionam o player do host. Avançar ou voltar pela barra continua valendo na hora para todos.
+
+## v1.5.6 · Controle único de áudio
+
+- O botão de áudio ao lado de **Chat** substitui o sino e abre um painel com o volume e o liga/desliga das **Notificações** e dos **Efeitos sonoros**.
+- As notificações ganharam controle de volume. As preferências já salvas de sino e efeitos continuam valendo, e o volume da música segue no player.
+
+## v1.5.5 · Sons do Myinstants
+
+- Em **Sons → Criar som**, cole o link da página de um som do Myinstants e clique em **Importar**. O nome é sugerido pelo título, e a prévia e o envio usam os primeiros cinco segundos.
+- O servidor acessa somente o `myinstants.com`, a pedido de quem está em uma sala, com até dez importações por minuto por participante. O áudio salvo fica no banco e não depende mais do site.
+
 ## v1.5.4 · Lista e recorte de sons
 
 - Ao salvar um som, o painel volta à lista completa. Para arquivos longos, a prévia e o envio usam os primeiros cinco segundos.

@@ -831,7 +831,7 @@ function renderHostVote() {
   $('#host-vote-name').textContent = target
     ? candidate.name + ' propõe 5 minutos sem adicionar músicas para ' + target.name + '.'
     : own ? 'Você quer assumir como host.' : candidate.name + ' quer assumir como host.';
-  $('#host-vote-count').textContent = `${vote.supporters.length}/${vote.needed} apoios · ${vote.eligible} aptos` +
+  $('#host-vote-count').textContent = `${vote.votes}/${vote.needed} apoios · ${vote.eligible} aptos` +
     (eligible ? '' : ' · Você é o alvo');
   const action = $('#host-vote-action');
   action.hidden = !eligible;
@@ -1022,6 +1022,8 @@ function escapeHtml(s) {
 }
 
 // ---------------------------------------------------------------- player
+// Quem carrega a faixa antes do host fica um pouco à frente; voltar repetiria um trecho da música.
+const MAX_AHEAD = 8;
 const player = {
   kind: null,            // 'yt' | 'sp' | null
   loadedTrackId: null,
@@ -1031,6 +1033,8 @@ const player = {
   suppressUntil: 0,      // ignora eventos do player enquanto aplicamos comandos
   desired: { playing: false, position: 0, at: Date.now() },
   isSeeking: () => false,
+  seekRevision: 0,
+  driftSign: 0, driftSince: 0,
 
   // YouTube
   yt: null, ytReady: false, ytApiReady: false, ytPending: null,
@@ -1071,7 +1075,10 @@ const player = {
     if (!audioUnlocked) { $('#audio-gate').hidden = false; return; }
 
     this.setDesired(s.isPlaying, s.position);
+    const sought = s.seekRevision !== this.seekRevision;
+    this.seekRevision = s.seekRevision;
     if (t.id !== this.loadedTrackId) {
+      this.driftSign = 0;
       this.loadedTrackId = t.id;
       this.endedFired = false;
       this.started = this.retried = false;
@@ -1079,8 +1086,24 @@ const player = {
       updateProgress(0, 0);
       this.load(t, s.position, s.isPlaying);
     } else {
-      this.applyPlayback(s.isPlaying, s.position, true);
+      // O host é a referência: a posição do servidor é só uma estimativa do player dele.
+      if (sought) this.driftSign = 0;
+      this.applyPlayback(s.isPlaying, s.position, sought || (!amHost() && this.driftConfirmed(s.position)));
     }
+  },
+
+  // Uma mensagem atrasada parece desvio; só corrige se ele persistir até a próxima sincronização.
+  driftConfirmed(position) {
+    const drift = this.currentTime() - position;
+    const sign = drift > MAX_AHEAD ? 1 : drift < -2.5 ? -1 : 0;
+    if (sign !== this.driftSign) {
+      this.driftSign = sign;
+      this.driftSince = Date.now();
+      return false;
+    }
+    if (!sign || Date.now() - this.driftSince < 3500) return false;
+    this.driftSign = 0;
+    return true;
   },
 
   unload() {
@@ -1132,9 +1155,8 @@ const player = {
 
   correctDrift(position, playing) {
     this.setDesired(playing, position);
-    const cur = this.currentTime();
-    const playingLocal = this.isPlayingLocal();
-    if (Math.abs(cur - position) > 2.5 || playingLocal !== playing) this.applyPlayback(playing, position, true);
+    const seek = this.driftConfirmed(position);
+    if (seek || this.isPlayingLocal() !== playing) this.applyPlayback(playing, position, seek);
   },
 
   currentTime() {
@@ -1282,7 +1304,7 @@ const player = {
       if (can('controlPlayback')) invoke('Pause').catch(() => {}); else { this.suppress(); this.sp.resume(); }
     } else if (playingLocal && this.desired.playing) {
       const drift = d.position / 1000 - this.desiredPosition();
-      if (Math.abs(drift) > 4) {
+      if (drift < -4 || drift > (amHost() ? 4 : MAX_AHEAD)) {
         if (can('controlPlayback')) invoke('Seek', d.position / 1000).catch(() => {});
         else { this.suppress(); this.sp.seek(this.desiredPosition()); }
       }
